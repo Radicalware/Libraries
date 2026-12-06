@@ -42,8 +42,10 @@ using std::endl;
 #define _xint_
 typedef          short int int8;
 typedef unsigned short int uint8;
-typedef unsigned long      uint32;
+typedef unsigned int       uint32;
 typedef unsigned long long uint64;
+typedef          int       int32;
+typedef          long long int64;
 typedef size_t             xint; // extended int
 typedef long long          sint; // signed   int
 typedef long double        xdbl; // extended double
@@ -159,10 +161,11 @@ typedef      double         dbl; //          double
 #define RemoveExt(_TempObj_)                typename std::remove_extent<_TempObj_>::type
 #define RemoveAllExts(_TempObj_)            typename std::remove_all_extents<_TempObj_>::type
 #define RemoveConst(_TempObj_)              typename std::remove_const<_TempObj_>::type
+#define RemoveTypeQualifiers(_TempObj_)     RemoveConst(RemoveRef(RemovePtr(_TempObj_)))
 
 // Misc
-#define BxSameType(_TempObj_, _Comparison_) std::is_same<_TempObj_, _Comparison_>::value
-#define BxType(_Var_, _Type_)               BxSameType(RemoveConst(RemoveRef(RemoveAllExts(std::decay_t<decltype(_Var_)>))), _Type_)
+#define BxSameType(_TempObj_, _Comparison_) std::is_same<RemoveTypeQualifiers(_TempObj_), RemoveTypeQualifiers(_Comparison_)>::value
+#define BxType(_Var_, _Type_)               BxSameType(RemoveTypeQualifiers(std::decay_t<decltype(_Var_)>), _Type_)
 #define BxMutexPtr(_TempObj_)               std::is_same<_TempObj_, RA::SharedPtr<RA::Mutex>>::value
 #define BxSharedPtr(_TempObj_)              RA::IsTypeSharedPtr<_TempObj_>()
 #define NotSharedPtr(_TempObj_)             RA::NotTypeSharedPtr<_TempObj_>()
@@ -177,32 +180,33 @@ typedef      double         dbl; //          double
 #define GetRankCount(_TempObj_)             std::rank<_TempObj_>::value
 #define GetVarSize(_TempObj_)               std::alignment_of<_TempObj_>::value
 
+#define EnableIf(_Condition_)  std::enable_if_t<_Condition_>
 
 // Standard Types
-#define BxClass(_TempObj_)                  (std::is_class<RemoveRef(_TempObj_)>::value)
-#define BxObjectSTD(_TempObj_)              (std::is_object<RemoveRef(_TempObj_)>::value && !std::is_invocable<RemoveRef(_TempObj_)>::value)
+#define BxClass(_TempObj_)                  (std::is_class<RemoveTypeQualifiers(_TempObj_)>::value)
+#define BxObjectSTD(_TempObj_)              (std::is_object<RemoveTypeQualifiers(_TempObj_)>::value && !std::is_invocable<RemoveTypeQualifiers(_TempObj_)>::value)
 #define BxPointer(_TempObj_)                std::is_pointer<_TempObj_>::value
 #define BxReference(_TempObj_)              std::is_reference<_TempObj_>::value
-#define BxFundamental(_TempObj_)            std::is_fundamental<_TempObj_>::value
-#define BxArithmetic(_TempObj_)             std::is_arithmetic<_TempObj_>::value
-#define BxSigned(_TempObj_)                 std::is_signed<_TempObj_>::value
-#define BxUnsigned(_TempObj_)               std::is_unsigned<_TempObj_>::value
-#define BxInvocableVA(_Function_, _Args_)   std::is_invocable<RemoveRef(_Function_), _Args_...>::value
-#define BxInvocable(_Function_)             std::is_invocable<RemoveRef(_Function_)>::value
+#define BxFundamental(_TempObj_)            std::is_fundamental<RemoveTypeQualifiers(_TempObj_)>::value
+#define BxArithmetic(_TempObj_)             std::is_arithmetic<RemoveTypeQualifiers(_TempObj_)>::value
+#define BxSigned(_TempObj_)                 std::is_signed<RemoveTypeQualifiers(_TempObj_)>::value
+#define BxUnsigned(_TempObj_)               std::is_unsigned<RemoveTypeQualifiers(_TempObj_)>::value
+#define BxInvocableVA(_Function_, _Args_)   std::is_invocable<RemoveTypeQualifiers(_Function_), _Args_...>::value
+#define BxInvocable(_Function_)             std::is_invocable<RemoveTypeQualifiers(_Function_)>::value
 
-#define BxConstructible(_TempObj_)          std::is_constructible<_TempObj_>::value
-#define BxPolymorphic(_TempObj_)            std::is_polymorphic<_TempObj_>::value
-#define BxDefaultConstructable(_TempObj_)   std::is_default_constructible<_TempObj_>::value
-#define BxCopyAssignable(_TempObj_)         std::is_copy_assignable<RemoveRef(_TempObj_)>::value
-#define BxTrivial(_TempObj_)                std::is_trivial<RemoveRef(_TempObj_)>::value
-#define BxCompound(_TempObj_)               std::is_compound<_TempObj_>::value
-#define BxArray(_TempObj_)                  std::is_array<_TempObj_>::value
-#define BxUnboundedArray(_TempObj_)         std::is_unbounded_array<_TempObj_>::value
+#define BxConstructible(_TempObj_)          std::is_constructible<RemoveTypeQualifiers(_TempObj_)>::value
+#define BxPolymorphic(_TempObj_)            std::is_polymorphic<RemoveTypeQualifiers(_TempObj_)>::value
+#define BxDefaultConstructable(_TempObj_)   std::is_default_constructible<RemoveTypeQualifiers(_TempObj_)>::value
+#define BxCopyAssignable(_TempObj_)         std::is_copy_assignable<RemoveTypeQualifiers(_TempObj_)>::value
+#define BxTrivial(_TempObj_)                std::is_trivial<RemoveTypeQualifiers(_TempObj_)>::value
+#define BxCompound(_TempObj_)               std::is_compound<RemoveTypeQualifiers(_TempObj_)>::value
+#define BxArray(_TempObj_)                  std::is_array<RemoveTypeQualifiers(_TempObj_)>::value
+#define BxUnboundedArray(_TempObj_)         std::is_unbounded_array<RemoveTypeQualifiers(_TempObj_)>::value
 #define BxVolatile(_TempObj_)               std::is_volatile<_TempObj_>::value
-#define BxStandardLayout(_TempObj_)         std::is_standard_layout<_TempObj_>::value
-#define BxDestructable(_TempObj_)           std::is_destructible<_TempObj_>::value
-#define BxScalar(_TempObj_)                 std::is_scalar<_TempObj_>::value
-#define BxAggregate(_TempObj_)              std::is_aggregate<RemoveRef(_TempObj_)>::value
+#define BxStandardLayout(_TempObj_)         std::is_standard_layout<RemoveTypeQualifiers(_TempObj_)>::value
+#define BxDestructable(_TempObj_)           std::is_destructible<RemoveTypeQualifiers(_TempObj_)>::value
+#define BxScalar(_TempObj_)                 std::is_scalar<RemoveTypeQualifiers(_TempObj_)>::value
+#define BxAggregate(_TempObj_)              std::is_aggregate<RemoveTypeQualifiers(_TempObj_)>::value
 
 
 #define BxSimple(__TempObj__) \
@@ -316,29 +320,29 @@ namespace RA
 // -----------------------------------------------------------------------------------------------------------------------------
 // Memory Managment: New, Renew and Delete
 
-#define NewObj(...) GET_MACRO(NewObj, void(), __VA_ARGS__)
-#define NewObj2(VD, __VARNAME__, __EXPR__) \
+#define NewObjPtr(...) GET_MACRO(NewObjPtr, void(), __VA_ARGS__)
+#define NewObjPtr2(VD, __VARNAME__, __EXPR__) \
     auto* __VARNAME__##Ptr = new __EXPR__; \
     auto& __VARNAME__ = *__VARNAME__##Ptr;
 
-#define RenewObj(...) GET_MACRO(RenewObj, void(), __VA_ARGS__)
-//#define RenewObj2(VD, __VARNAME__, __EXPR__) \
+#define ReNewObjPtr(...) GET_MACRO(ReNewObjPtr, void(), __VA_ARGS__)
+//#define ReNewObjPtr2(VD, __VARNAME__, __EXPR__) \
 //    if(this->__VARNAME__##Ptr) \
 //        delete this->__VARNAME__##Ptr; \
 //    this->__VARNAME__##Ptr = new std::remove_pointer<decltype(this->__VARNAME__##Ptr)>::type; \
 //    auto& __VARNAME__ = *this->__VARNAME__##Ptr;
-#define RenewObj2(VD, __VARNAME__, __EXPR__) \
+#define ReNewObjPtr2(VD, __VARNAME__, __EXPR__) \
     if(this->__VARNAME__##Ptr) \
         delete this->__VARNAME__##Ptr; \
     this->__VARNAME__##Ptr = new __EXPR__; \
     auto& __VARNAME__ = *this->__VARNAME__##Ptr;
 
-#define CheckRenewObj(...) GET_MACRO(CheckRenewObj, void(), __VA_ARGS__)
-#define CheckRenewObj1(VD, __VARNAME__) \
+#define CheckReNewObjPtr(...) GET_MACRO(CheckReNewObjPtr, void(), __VA_ARGS__)
+#define CheckReNewObjPtr1(VD, __VARNAME__) \
     if(!this->__VARNAME__##Ptr) \
         this->__VARNAME__##Ptr = new typename std::remove_pointer<decltype(this->__VARNAME__##Ptr)>::type; \
     auto& __VARNAME__ = *this->__VARNAME__##Ptr;
-#define CheckRenewObj2(VD, __VARNAME__, __EXPR__) \
+#define CheckReNewObjPtr2(VD, __VARNAME__, __EXPR__) \
     if(!this->__VARNAME__##Ptr) \
         this->__VARNAME__##Ptr = new __EXPR__; \
     auto& __VARNAME__ = *this->__VARNAME__##Ptr;
@@ -417,11 +421,17 @@ namespace RA
     TT2 CIN T1   TrimZeros(const T1 FnNum, const T2 FnAccuracy);
     TT2 CIN bool Appx(const T1& FnFirst, const T2& FnSecond, const xdbl FnAcceptibleRange = 1e-12);
     TT3 CIN bool Appx(const T1& FnFirst, const T2& FnSecond, const T3& FnEndpoint1, const T3& FnEndpoint2);
+    TT2 CIN T1   ChangePercent(const T1& FnClose, const T2& FnStart);
+    TT2 CIN T1   ChangeMultiplier(const T1& FnClose, const T2& FnStart);
     TT2 CIN T2   Clamp(const T1& FnObj, const T2& FnLow, const T2& FnHigh);
     TT2 CIN bool Same(const T1& FnFirst, const T2& FnSecond);
     TT1 CIN T1   Abs(const T1& FnVal) { return FnVal < 0.0L ? -FnVal : FnVal; }
     TT2 CIN T1   Max(const T1& FnLeft, const T2& FnRight) { return (FnLeft > FnRight) ? FnLeft : FnRight; }
     TT2 CIN T1   Min(const T1& FnLeft, const T2& FnRight) { return (FnLeft < FnRight) ? FnLeft : FnRight; }
+    template<typename T1, typename T2, typename... TN>
+    CIN T1       Max(const T1& FnFirst, const T2& FnSecond, const TN&... FnRest) { return RA::Max(RA::Max(FnFirst, FnSecond), FnRest...); }
+    template<typename T1, typename T2, typename... TN>
+    CIN T1       Min(const T1& FnFirst, const T2& FnSecond, const TN&... FnRest) { return RA::Min(RA::Min(FnFirst, FnSecond), FnRest...); }
     TT1 CIN T1   MSE(const T1& FnInput);
     TT1 CIN T1   Round(const T1& FnVal) { return static_cast<T1>(static_cast<long long>(FnVal + (FnVal >= 0 ? 0.5 : -0.5))); }
 
@@ -429,6 +439,8 @@ namespace RA
     TTT CIN T RoundToNearestNegativePowerOf10(const T& FNum);
     TTT CIN T GetInverseFraction(const T& FNum);
     TTT CIN T GetScalingFactor(const T& FNum);
+
+    template<typename T = int> CIN T CharToInt(const char In);
 }
 
 TT2 constexpr T1 RA::Pow(const T1 FnBase, const T2 FnExp)
@@ -505,15 +517,78 @@ TT2 constexpr T1 RA::TrimZeros(const T1 FnNum, const T2 FnAccuracy)
 
 TT2 constexpr bool RA::Appx(const T1& FnFirst, const T2& FnSecond, const xdbl FnAcceptibleRange)
 {
-    const auto LnDiff = RA::Abs(FnFirst - FnSecond);
+    cvar LnDiff = RA::Abs(FnFirst - FnSecond);
     return !!(FnAcceptibleRange > LnDiff);
 }
 
 TT3 constexpr bool RA::Appx(const T1& FnFirst, const T2& FnSecond, const T3& FnEndpoint1, const T3& FnEndpoint2)
 {
     cvar LnSpread = RA::Max(FnEndpoint1, FnEndpoint2) - RA::Min(FnEndpoint1, FnEndpoint2);
-    auto LnAcceptibleRange = GetInverseFraction(LnSpread) * 100.0L;
+    cvar LnAcceptibleRange = GetInverseFraction(LnSpread) * 100.0L;
     return RA::Appx(FnFirst, FnSecond, LnAcceptibleRange);
+}
+
+TT2 CIN T1 RA::ChangePercent(const T1& FnClose, const T2& FnStart)
+{
+    if (FnStart == 0)
+    {
+        if (RA::Appx(FnStart, FnClose))
+            return 0.0;
+
+        return (FnClose > 0) ? 100.0 : -100.0;
+    }
+
+    const bool LbUnidirectional =  (FnClose > 0 && FnStart > 0) || (FnClose < 0 && FnStart < 0);
+    if (LbUnidirectional)
+    {
+        return 100.0 * ((FnClose / FnStart) - 1.0);
+        // Positive Starts
+            // Positive Ratios
+            // 200 / 100 - 1 = 2 - 1 = 1 for (100% higher)
+            // 150 / 100 - 1 = 1.5 - 1 = 0.5 for (50% higher)
+
+            // Negative Ratios
+            //   0 / 100 - 1 =    0 - 1 = -1 for (100% lower)
+            //  50 / 100 - 1 =  0.5 - 1 = -0.5 for (50% lower)
+            // 100 / 100 - 1 =    1 - 1 =  0 as close approaches start
+        // Negative Starts
+            // Positive Ratios
+            // -200 / -100 - 1 = 2 - 1 = 1 for (100% higher)
+            // -150 / -100 - 1 = 1.5 - 1 = 0.5 for (50% higher)
+            // Negative Ratios
+            //   0 / -100 - 1 =    0 - 1 = -1 for (100% lower)
+            // -50 / -100 - 1 =  0.5 - 1 = -0.5 for (50% lower)
+            //-100 / -100 - 1 =    1 - 1 =  0 as close approaches start
+
+    }
+    else if (FnClose > 0 && FnStart < 0)
+    {
+        // Crossed upward from negative to positive: gain measured against |start|
+        // (  50 - -100) /  100 = 150 / 100 =  1.5 for (150% higher)
+        // ( 100 - -100) /  100 = 200 / 100 =  2.0 for (200% higher)
+        // (  10 -  -10) /   10 =  20 /  10 =  2.0 for (200% higher)
+        return 100.0 * ((FnClose - FnStart) / -FnStart);
+    }
+    else if (FnClose < 0 && FnStart > 0)
+    {
+        // Crossed downward from positive to negative: loss measured against start
+        // ( -50 -  100) /  100 = -150 / 100 = -1.5 for (150% lower)
+        // (-100 -  100) /  100 = -200 / 100 = -2.0 for (200% lower)
+        // ( -10 -   10) /   10 =  -20 /  10 = -2.0 for (200% lower)
+        return 100.0 * ((FnClose - FnStart) / FnStart);
+    }
+    else
+        return 0;
+}
+
+TT2 CIN T1 RA::ChangeMultiplier(const T1& FnClose, const T2& FnStart)
+{
+    cvar LnRatio = RA::ChangePercent(FnClose, FnStart);
+    if (LnRatio > 0)
+        return  100.0 + LnRatio; // +100% =  2.0 (2x)   | +50% =  1.5
+    if (LnRatio < 0)
+        return -100.0 + LnRatio; // -100% = -2.0        | -50% = -1.5
+    return 0; // 0% = no effect
 }
 
 TT2 CIN T2 RA::Clamp(const T1& FnObj, const T2& FnLow, const T2& FnHigh)
@@ -593,6 +668,25 @@ TTT CIN T RA::GetScalingFactor(const T& FNum)
     double scalingFactor = (10.0 / std::pow(10.0, std::floor(LnMagnitude))) / 10.0;
     return scalingFactor;
     // example (FNum * FNum) GetScalingFactor(FNum) to get true MSE
+}
+
+TTT CIN T RA::CharToInt(const char In)
+{
+
+    switch (In)
+    {
+        case '0': return 0;
+        case '1': return 1;
+        case '2': return 2;
+        case '3': return 3;
+        case '4': return 4;
+        case '5': return 5;
+        case '6': return 6;
+        case '7': return 7;
+        case '8': return 8;
+        case '9': return 9;
+        default:  return -1; // invalid digit
+    }
 }
 
 // --- CUDA -----------------------------

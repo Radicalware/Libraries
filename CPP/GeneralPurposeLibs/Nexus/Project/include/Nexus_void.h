@@ -14,6 +14,7 @@
 #include<iostream>
 #include<initializer_list>
 #include<utility>
+#include<stdexcept>
 
 #include<thread>
 #include<mutex>
@@ -36,7 +37,7 @@
 
 
 #define SyncNexus() Nexus<>::WaitAll()
-#define EXIT() exit(Nexus<>::Stop())
+#define EXIT() exit(Nexus<>::Shutdown())
 
 template<typename M>
 using BxSharedPtr = typename std::enable_if<BxSameType(M, RA::SharedPtr<RA::Mutex>) || BxSameType(M, xp<RA::Mutex>), void>::type;
@@ -74,8 +75,10 @@ private:
 public:
     RIN Nexus(){ Nexus<void>::Start(); }
     RIN virtual ~Nexus() { Nexus<void>::Stop(); }
-    istatic void Start();
+    template<typename... F>
+    istatic void Start(F&&... FoFunctions);
     istatic int  Stop();
+    istatic int  Shutdown();
     istatic void ForceStop();
     istatic void Disable();
     istatic void Enable();
@@ -83,16 +86,16 @@ public:
 
     // ----------------------------------------------------------------------------------------------------------------------------------------------------
     // Task: Function + Args
-    template <typename F, typename... A> istatic UsingFunction(void) AddTask(   F&& Function, A&& ...Args);
-    template <typename F, typename... A> istatic UsingFunction(void) AddTaskRef(F&& Function, A&& ...Args);
+    template <typename F, typename... A> requires(BxFunction(F)) istatic void AddTask(   F&& Function, A&& ...Args);
+    template <typename F, typename... A> requires(BxFunction(F)) istatic void AddTaskRef(F&& Function, A&& ...Args);
 
     // Task Object.Function + Args
-    template <typename O, typename F, typename... A> istatic UsingFunction(void) AddTask(   O& object, F&& Function, A&& ...Args);
-    template <typename O, typename F, typename... A> istatic UsingFunction(void) AddTaskRef(O& object, F&& Function, A&& ...Args);
+    template <typename O, typename F, typename... A> requires(BxFunction(F)) istatic void AddTask(   O& object, F&& Function, A&& ...Args);
+    template <typename O, typename F, typename... A> requires(BxFunction(F)) istatic void AddTaskRef(O& object, F&& Function, A&& ...Args);
 
     //  Task: Mutex + Object.Function + Args
-    template <typename M, typename O, typename F, typename... A> istatic UsingFunction(void) AddTask(   M& FoMutex, O& object, F&& Function, A&& ...Args);
-    template <typename M, typename O, typename F, typename... A> istatic UsingFunction(void) AddTaskRef(M& FoMutex, O& object, F&& Function, A&& ...Args);
+    template <typename M, typename O, typename F, typename... A> requires(BxFunction(F)) istatic void AddTask(   M& FoMutex, O& object, F&& Function, A&& ...Args);
+    template <typename M, typename O, typename F, typename... A> requires(BxFunction(F)) istatic void AddTaskRef(M& FoMutex, O& object, F&& Function, A&& ...Args);
 private:
     template <typename M, typename F> istatic void MutexTask(M& FoMutex, F& FoBindedFunction);
 public:
@@ -112,6 +115,7 @@ public:
     istatic void CheckClearMutexes();
 
     istatic void Sleep(unsigned int FnMilliseconds);
+    istatic std::vector<std::function<void()>> SvShutdownTasks;
 };
 
 // =========================================================================================
@@ -142,10 +146,10 @@ RIN void Nexus<void>::TaskLooper(int thread_idx)
                 ++SoThreads;
                 ++SnInstTaskCount;
 
-                if (!!SbGroupingOn && SvTaskQueue.size() >= (xint)RA::Threads::CPUThreads * 2)
+                if (!!SbGroupingOn && SvTaskQueue.size() >= (xint)RA::Threads::GetAllowedThreadCount() * 2)
                 {
-                    xint LvTaskCount = SvTaskQueue.size() / RA::Threads::CPUThreads;
-                    LvTaskCount += SvTaskQueue.size() % RA::Threads::CPUThreads;
+                    xint LvTaskCount = SvTaskQueue.size() / RA::Threads::GetAllowedThreadCount();
+                    LvTaskCount += SvTaskQueue.size() % RA::Threads::GetAllowedThreadCount();
                     for (xint i = 0; i < LvTaskCount; i++)
                     {
                         LvThreadTasks.push_back(SvTaskQueue.front());
@@ -190,12 +194,15 @@ RIN void Nexus<void>::TaskLooper(int thread_idx)
     }
     catch (...)
     {
-        throw "Error @ Nexus<void>::TaskLooper";
+        throw std::runtime_error("Error @ Nexus<void>::TaskLooper");
     }
 };
 
-RIN void Nexus<void>::Start()
+template<typename... F>
+RIN void Nexus<void>::Start(F&& ...FoFunctions)
 {
+
+    (SvShutdownTasks.emplace_back(std::forward<F>(FoFunctions)), ...);
     SbFinishTasks = false; // Used to exit when threading need to join for the last time;
     if (!SbInitialized)
     {
@@ -206,7 +213,7 @@ RIN void Nexus<void>::Start()
         SoThreads.IncInstanceCount();
         MvThreads.reserve(SoThreads.GetAllowedThreadCount());
         for (int i = 0; i < SoThreads.GetAllowedThreadCount(); ++i)
-            MvThreads.emplace_back(std::bind((void(*)(int)) & Nexus<void>::TaskLooper, i)); // static member Function, don't use "this"
+            MvThreads.emplace_back(&Nexus<void>::TaskLooper, i); // static member Function, don't use "this"
 
     }
     SbInitialized = true;
@@ -219,18 +226,29 @@ RIN int Nexus<void>::Stop()
         Nexus<void>::WaitAll();
         SbFinishTasks = true;
         SoMutex.UnlockAll();
-        for (auto& thrd : MvThreads) thrd.join();
+        for (auto& LoThread : MvThreads)
+            if (LoThread.joinable())
+                LoThread.join();
+        MvThreads.clear();
         SmMutex.clear();
     }
     SbInitialized = false;
-    for (auto& LoThread : MvThreads)
-        if(LoThread.joinable())
-            LoThread.join();
+    return 0;
+}
+
+RIN int Nexus<void>::Shutdown()
+{
+    Stop();
+    for (auto& FoFunction : SvShutdownTasks)
+        FoFunction();
     return 0;
 }
 
 RIN void Nexus<void>::ForceStop()
 {
+    for (auto& LoThread : MvThreads)
+        if (LoThread.joinable())
+            LoThread.detach(); // clearing a joinable std::thread calls std::terminate
     MvThreads.clear();
     while (SvTaskQueue.size())
         SvTaskQueue.pop();
@@ -255,10 +273,10 @@ RIN void Nexus<void>::Enable()
 
 // ------------------------------------------------------------------------------------------------------------
 // If you are meaning to get an object version, pass in "The" instead of "this"
-template<typename F, typename ...A>
-RIN UsingFunction(void) Nexus<void>::AddTask(F&& Function, A&& ...Args)
+template<typename F, typename ...A> requires(BxFunction(F))
+RIN void Nexus<void>::AddTask(F&& Function, A&& ...Args)
 {
-    auto BindedFunction = std::bind(std::move(Function), std::forward<A>(Args)...);
+    auto BindedFunction = [Function = std::forward<F>(Function), ...Args = std::forward<A>(Args)]() mutable { std::invoke(Function, Args...); };
     if (SbDisabled)
         SvTaskQueue.emplace(RA::MakeShared<Task<void>>(0, std::move(BindedFunction)));
     else 
@@ -268,10 +286,10 @@ RIN UsingFunction(void) Nexus<void>::AddTask(F&& Function, A&& ...Args)
         SoMutex.SignalOne();
     }
 }
-template<typename F, typename ...A>
-RIN UsingFunction(void) Nexus<void>::AddTaskRef(F&& Function, A&& ...Args)
+template<typename F, typename ...A> requires(BxFunction(F))
+RIN void Nexus<void>::AddTaskRef(F&& Function, A&& ...Args)
 {
-    auto BindedFunction = std::bind(std::move(Function), std::ref(Args)...);
+    auto BindedFunction = [Function = std::forward<F>(Function), &...Args = Args]() mutable { std::invoke(Function, Args...); };
     if(SbDisabled)
         SvTaskQueue.emplace(RA::MakeShared<Task<void>>(0, std::move(BindedFunction)));
     else
@@ -282,10 +300,10 @@ RIN UsingFunction(void) Nexus<void>::AddTaskRef(F&& Function, A&& ...Args)
     }
 }
 // ------------------------------------------------------------------------------------------------------------
-template<typename O, typename F, typename ...A>
-RIN UsingFunction(void) Nexus<void>::AddTask(O& object, F&& Function, A&& ...Args)
+template<typename O, typename F, typename ...A> requires(BxFunction(F))
+RIN void Nexus<void>::AddTask(O& object, F&& Function, A&& ...Args)
 {
-    auto BindedFunction = std::bind(std::move(Function), std::ref(object), std::forward<A>(Args)...);
+    auto BindedFunction = [Function = std::forward<F>(Function), &object, ...Args = std::forward<A>(Args)]() mutable { std::invoke(Function, object, Args...); };
     if (SbDisabled)
         SvTaskQueue.emplace(RA::MakeShared<Task<void>>(0, std::move(BindedFunction)));
     else
@@ -295,10 +313,10 @@ RIN UsingFunction(void) Nexus<void>::AddTask(O& object, F&& Function, A&& ...Arg
         SoMutex.SignalOne();
     }
 }
-template<typename O, typename F, typename ...A>
-RIN UsingFunction(void) Nexus<void>::AddTaskRef(O& object, F&& Function, A&& ...Args)
+template<typename O, typename F, typename ...A> requires(BxFunction(F))
+RIN void Nexus<void>::AddTaskRef(O& object, F&& Function, A&& ...Args)
 {
-    auto BindedFunction = std::bind(std::move(Function), std::ref(object), std::ref(Args)...);
+    auto BindedFunction = [Function = std::forward<F>(Function), &object, &...Args = Args]() mutable { std::invoke(Function, object, Args...); };
     if (SbDisabled)
         SvTaskQueue.emplace(RA::MakeShared<Task<void>>(0, std::move(BindedFunction)));
     else
@@ -309,10 +327,10 @@ RIN UsingFunction(void) Nexus<void>::AddTaskRef(O& object, F&& Function, A&& ...
     }
 }
 // ------------------------------------------------------------------------------------------------------------
-template <typename M, typename O, typename F, typename... A>
-RIN UsingFunction(void) Nexus<void>::AddTask(M& FoMutex, O& object, F&& Function, A&& ...Args)
+template <typename M, typename O, typename F, typename... A> requires(BxFunction(F))
+RIN void Nexus<void>::AddTask(M& FoMutex, O& object, F&& Function, A&& ...Args)
 {
-    auto BindedFunction = std::bind(std::move(Function), std::ref(object), std::forward<A>(Args)...);
+    auto BindedFunction = [Function = std::forward<F>(Function), &object, ...Args = std::forward<A>(Args)]() mutable { std::invoke(Function, object, Args...); };
     if (SbDisabled)
     {
         CheckClearMutexes();
@@ -327,10 +345,10 @@ RIN UsingFunction(void) Nexus<void>::AddTask(M& FoMutex, O& object, F&& Function
     }
     // nxm.id references the location in SmMutex
 }
-template <typename M, typename O, typename F, typename... A>
-RIN UsingFunction(void) Nexus<void>::AddTaskRef(M& FoMutex, O& object, F&& Function, A&& ...Args)
+template <typename M, typename O, typename F, typename... A> requires(BxFunction(F))
+RIN void Nexus<void>::AddTaskRef(M& FoMutex, O& object, F&& Function, A&& ...Args)
 {
-    auto BindedFunction = std::bind(std::move(Function), std::ref(object), std::ref<A>(Args)...);
+    auto BindedFunction = [Function = std::forward<F>(Function), &object, &...Args = Args]() mutable { std::invoke(Function, object, Args...); };
     if (SbDisabled)
     {
         CheckClearMutexes();
@@ -368,7 +386,7 @@ void Nexus<void>::MutexTask(M& FoMutex, F& FoBindedFunction)
 template <typename F, typename V, typename... A>
 RIN void Nexus<void>::AddTaskVal(F&& Function, V& element, A&& ...Args)
 {
-    auto BindedFunction = std::bind(std::move(Function), std::ref(element), std::ref(Args)...);
+    auto BindedFunction = [Function = std::forward<F>(Function), &element, &...Args = Args]() mutable { std::invoke(Function, element, Args...); };
     if(SbDisabled)
         SvTaskQueue.emplace(RA::MakeShared<Task<void>>(0, std::move(BindedFunction)));
     else
@@ -383,7 +401,8 @@ RIN void Nexus<void>::AddTaskVal(F&& Function, V& element, A&& ...Args)
 template<typename K, typename V, typename F, typename ...A>
 RIN void Nexus<void>::AddTaskPair(F&& Function, K key, V& value, A&& ...Args)
 {
-    auto BindedFunction = std::bind(std::move(Function), std::ref(key), std::ref(value), std::ref(Args)...);
+    // key is captured by value; the old std::ref(key) dangled once this function returned
+    auto BindedFunction = [Function = std::forward<F>(Function), key = std::move(key), &value, &...Args = Args]() mutable { std::invoke(Function, key, value, Args...); };
     if (SbDisabled)
         SvTaskQueue.emplace(RA::MakeShared<Task<void>>(0, std::move(BindedFunction)));
     else

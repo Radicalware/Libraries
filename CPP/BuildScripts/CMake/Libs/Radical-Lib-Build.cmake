@@ -1,4 +1,6 @@
 ﻿include("${RADICAL_PATH}/Radical-Lib-Config.cmake")
+include("${RADICAL_PATH}/Radical-Static-Libs-Methods.cmake")
+include("${RADICAL_PATH}/Radical-Dynamic-Libs-Methods.cmake")
 
 macro(BuildRadicalProject InLibType InPrivateLibs InPublicLibs)
     # -------------------------- CONFIG -----------------------------------------------------
@@ -35,12 +37,12 @@ macro(BuildRadicalProject InLibType InPrivateLibs InPublicLibs)
         endforeach()
     endif()
 
-    LinkAllSharedLibs(${THIS})
     SetAllDependenciesOn(${THIS})
 
     # message("Linking re2: ${RE2_LIB_PATH}")
     # target_link_libraries(${THIS} PRIVATE re2::re2)
     LinkStatic(${THIS} re2)
+    LinkAllSharedLibs(${THIS})
 
     # -------------------------- INSTALL ----------------------------------------------------
 

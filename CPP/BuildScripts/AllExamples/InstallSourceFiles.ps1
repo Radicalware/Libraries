@@ -9,7 +9,7 @@ $GPU                 = 'GPU'
 Write-Host "Copying Project Folders: "
 Write-Host "1. GeneralPurposeLibs :  Macros, Nexus, Socket"
 Write-Host "                         AES, Iterator, Timer, Date"
-Write-Host "                         OS, SYS, Stash, JSON"
+Write-Host "                         OS, SYS, Stash, JSON, TStats"
 Write-Host "2. ExtendedSTL         : Memory, xvector, xstring, xmap"
 Write-Host "3. FunctionalSTL       : re, ac, mc"
 Write-Host "4. ModdedObjects       : cc"
@@ -55,6 +55,8 @@ $Handler.CopyProject("Date")
 $Handler.CopyProject("JSON")
 $Handler.CopyProject("Stash")
 $Handler.CopyProject("AES")
+$Handler.CopyProject("Mirror")
+$Handler.CopyProject("TStats")
 
 $Handler.ProjectFolder = $ExtendedSTL
 $Handler.CopyProject("Memory")

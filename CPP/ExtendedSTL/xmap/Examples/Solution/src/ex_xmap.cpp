@@ -5,7 +5,7 @@
 #include "xvector.h"
 #include "xstring.h"
 #include "xmap.h"
-
+#include "Date.h"
 
 #include <map>
 #include <unordered_map>
@@ -179,7 +179,22 @@ int main()
     tmp_mp.Print();
 
 
-    Nexus<>::Stop();
+    auto LoDate1 = MKP<RA::Date>(RA::ETimeZone::UTC, 2024, 1, 1);
+    auto LoDate2 = MKP<RA::Date>(RA::ETimeZone::UTC, 2024, 1, 2);
+    auto LoDate3 = MKP<RA::Date>(RA::ETimeZone::UTC, 2024, 1, 3);
+
+    auto LmDateValue = xmap<xp<RA::Date>, double>{
+        { LoDate1, 100.0 },
+        { LoDate2, 200.0 },
+        { LoDate3, 300.0 }
+    };
+
+    cout << LmDateValue[LoDate1] << endl;
+    cout << LmDateValue[LoDate2] << endl;
+    cout << LmDateValue[LoDate3] << endl;
+
+
+    Nexus<>::Shutdown();
     return 0;
 }
 

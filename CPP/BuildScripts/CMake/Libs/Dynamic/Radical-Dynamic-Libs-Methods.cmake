@@ -16,7 +16,7 @@ endmacro()
 
 function(LinkAllSharedLibs Target)
     foreach(LoDLL ${SharedLibs})
-        message("DLL >> ${DLL}")
+        message("${Target} >> ${LoDLL}")
         LinkDynamic(${Target} ${LoDLL})
     endforeach()
 endfunction()

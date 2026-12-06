@@ -50,6 +50,18 @@ public:
     RIN xvector<C> GetValues() const;
     RIN xvector<T> GetValues() const;
 
+    RIN void InRemove(const T& Item);
+    RIN void InTake(const T& Item);
+
+    RIN auto Remove(const T& Item) const { auto Other = The; Other.InRemove(Item); return Other; }
+    RIN auto Take(const T& Item)   const { auto Other = The; Other.InTake(Item); return Other; }
+
+    RIN void InRemove(const xp<T>& Item);
+    RIN void InTake(const xp<T>& Item);
+
+    RIN auto Remove(const xp<T>& Item) const { auto Other = The; Other.InRemove(Item); return Other; }
+    RIN auto Take(const xp<T>& Item)   const { auto Other = The; Other.InTake(Item); return Other; }
+
     template<typename P = T> 
     RIN bool Has(const P* item) const;
     RIN bool Has(const T& item) const;
@@ -152,8 +164,8 @@ public:
     RIN bool FullMatchAll(const re2::RE2& in_pattern) const;
     RIN bool MatchOne(const re2::RE2& in_pattern) const;
     RIN bool MatchAll(const re2::RE2& in_pattern) const;
-    RIN xvector<xp<T>> Take(const re2::RE2& in_pattern) const;
-    RIN xvector<xp<T>> Remove(const re2::RE2& in_pattern) const;
+    RIN xvector<xp<T>> TakePattern(const re2::RE2& in_pattern) const;
+    RIN xvector<xp<T>> RemovePattern(const re2::RE2& in_pattern) const;
     RIN xvector<T> SubAll(const re2::RE2& in_pattern, const std::string& replacement) const;
 #endif // !UsingNVCC
 
@@ -169,11 +181,11 @@ public:
     RIN bool MatchAll(const std::string& Pattern) const;
     RIN bool MatchAll(char const* Pattern) const;
 
-    RIN xvector<xp<T>> Take(const std::string& Pattern) const;
-    RIN xvector<xp<T>> Take(char const* Pattern) const;
+    RIN xvector<xp<T>> TakePattern(const std::string& Pattern) const;
+    RIN xvector<xp<T>> TakePattern(char const* Pattern) const;
 
-    RIN xvector<xp<T>> Remove(const std::string& Pattern) const;
-    RIN xvector<xp<T>> Remove(char const* Pattern) const;
+    RIN xvector<xp<T>> RemovePattern(const std::string& Pattern) const;
+    RIN xvector<xp<T>> RemovePattern(char const* Pattern) const;
 
     RIN xvector<T> SubAll(const std::string& Pattern, const std::string& Replacement) const;
     RIN xvector<T> SubAll(char const* Pattern, char const* Replacement)  const;
@@ -248,6 +260,42 @@ RIN xvector<T> SPtrXVector<xp<T>>::GetValues() const
     for (typename SPtrXVector<xp<T>>::const_iterator it = The.begin(); it != The.end(); it++)
         Vec << **it;
     return Vec;
+}
+
+template<typename T>
+inline void SPtrXVector<xp<T>>::InRemove(const T& Item)
+{
+    The.erase(
+        std::remove_if(The.begin(), The.end(),
+            [&Item](const xp<T>& Value) { return (*Value == Item); }),
+        The.end());
+}
+
+template<typename T>
+inline void SPtrXVector<xp<T>>::InTake(const T& Item)
+{
+    The.erase(
+        std::remove_if(The.begin(), The.end(),
+            [&Item](const xp<T>& Value) { return !(*Value == Item); }),
+        The.end());
+}
+
+template<typename T>
+inline void SPtrXVector<xp<T>>::InRemove(const xp<T>& Item)
+{
+    The.erase(
+        std::remove_if(The.begin(), The.end(),
+            [&Item](const xp<T>& Value) { return (*Value == *Item); }),
+        The.end());
+}
+
+template<typename T>
+inline void SPtrXVector<xp<T>>::InTake(const xp<T>& Item)
+{
+    The.erase(
+        std::remove_if(The.begin(), The.end(),
+            [&Item](const xp<T>& Value) { return !(*Value == *Item); }),
+        The.end());
 }
 
 template<typename T>
@@ -431,7 +479,7 @@ RIN xp<T> SPtrXVector<xp<T>>::FirstPtr(xint Idx)
 {
     if (!The.HasIndex(Idx))
         throw "Size is Zero";
-    return The.GetPtr(Idx);
+    return The.AtPtr(Idx);
 }
 
 template<typename T>
@@ -439,7 +487,7 @@ RIN const xp<T> SPtrXVector<xp<T>>::FirstPtr(xint Idx) const
 {
     if (!The.HasIndex(Idx))
         throw "Size is Zero";
-    return The.GetPtr(Idx);
+    return The.AtPtr(Idx);
 }
 
 template<typename T>
@@ -447,7 +495,7 @@ RIN xp<T> SPtrXVector<xp<T>>::LastPtr(xint Idx)
 {
     if (!The.HasIndex(Idx))
         throw "Size is Zero";
-    return The.GetPtr(The.size() - Idx - 1);
+    return The.AtPtr(The.size() - Idx - 1);
 }
 
 
@@ -456,7 +504,7 @@ RIN const xp<T> SPtrXVector<xp<T>>::LastPtr(xint Idx) const
 {
     if (!The.HasIndex(Idx))
         throw "Size is Zero";
-    return The.GetPtr(The.size() - Idx - 1);
+    return The.AtPtr(The.size() - Idx - 1);
 }
 // ------------------------------------------------------------------------------------------------
 
@@ -869,7 +917,7 @@ RIN bool SPtrXVector<xp<T>>::MatchAll(const re2::RE2& in_pattern) const
 }
 
 template<typename T>
-RIN xvector<xp<T>> SPtrXVector<xp<T>>::Take(const re2::RE2& in_pattern) const
+RIN xvector<xp<T>> SPtrXVector<xp<T>>::TakePattern(const re2::RE2& in_pattern) const
 {
     xvector<T*> RetVec;
     RetVec.reserve(The.size() + 1);
@@ -881,7 +929,7 @@ RIN xvector<xp<T>> SPtrXVector<xp<T>>::Take(const re2::RE2& in_pattern) const
 }
 
 template<typename T>
-RIN xvector<xp<T>> SPtrXVector<xp<T>>::Remove(const re2::RE2& in_pattern) const
+RIN xvector<xp<T>> SPtrXVector<xp<T>>::RemovePattern(const re2::RE2& in_pattern) const
 {
     xvector<T*> RetVec;
     RetVec.reserve(The.size() + 1);
@@ -1017,7 +1065,7 @@ bool SPtrXVector<xp<T>>::MatchAll(char const* in_pattern) const {
 // =============================================================================================================
 
 template<typename T>
-RIN xvector<xp<T>> SPtrXVector<xp<T>>::Take(const std::string& in_pattern) const
+RIN xvector<xp<T>> SPtrXVector<xp<T>>::TakePattern(const std::string& in_pattern) const
 {
 #ifdef UsingNVCC
     xvector<xp<T>> RetVec;
@@ -1029,22 +1077,22 @@ RIN xvector<xp<T>> SPtrXVector<xp<T>>::Take(const std::string& in_pattern) const
     }
     return RetVec;
 #else
-    The.Take(re2::RE2(in_pattern));
+    return The.TakePattern(re2::RE2(in_pattern));
 #endif
 }
 
 template<typename T>
-RIN xvector<xp<T>> SPtrXVector<xp<T>>::Take(char const* in_pattern) const
+RIN xvector<xp<T>> SPtrXVector<xp<T>>::TakePattern(char const* in_pattern) const
 {
 #ifdef UsingNVCC
-    return The.Take(std::string(in_pattern));
+    return The.TakePattern(std::string(in_pattern));
 #else
-    return The.Take(re2::RE2(in_pattern));
+    return The.TakePattern(re2::RE2(in_pattern));
 #endif
 }
 
 template<typename T>
-RIN xvector<xp<T>> SPtrXVector<xp<T>>::Remove(const std::string& in_pattern) const
+RIN xvector<xp<T>> SPtrXVector<xp<T>>::RemovePattern(const std::string& in_pattern) const
 {
 #ifdef UsingNVCC
     xvector<xp<T>> RetVec;
@@ -1056,18 +1104,18 @@ RIN xvector<xp<T>> SPtrXVector<xp<T>>::Remove(const std::string& in_pattern) con
     }
     return RetVec;
 #else
-    The.Remove(re2::RE2(in_pattern));
+    return The.RemovePattern(re2::RE2(in_pattern));
 #endif
 }
 
 
 template<typename T>
-RIN xvector<xp<T>> SPtrXVector<xp<T>>::Remove(char const* in_pattern) const
+RIN xvector<xp<T>> SPtrXVector<xp<T>>::RemovePattern(char const* in_pattern) const
 {
 #ifdef UsingNVCC
-    return The.Remove(std::string(in_pattern));
+    return The.RemovePattern(std::string(in_pattern));
 #else
-    return The.Remove(re2::RE2(in_pattern));
+    return The.RemovePattern(re2::RE2(in_pattern));
 #endif
 }
 

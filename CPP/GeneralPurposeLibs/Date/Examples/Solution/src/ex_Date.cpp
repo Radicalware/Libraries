@@ -77,7 +77,7 @@ void Test()
 
     TestDates(LoLocal2, LoLocal3);
 
-    auto LoLocal4 = Date(LOC, LoLocal3.RetStr(RA::ETimeFormat::Epoch));
+    auto LoLocal4 = Date(LOC, LoLocal3.RetStr(RA::ETimeFormat::EpochNZ).To<xint>());
     TestDates(LoLocal3, LoLocal4);
     // ------------------------------------------------------------
     auto LoUtc1 = Date(UTC, LoLocal4.GetEpochTime() + LoLocal4.GetFlippedOffsetSeconds());
@@ -171,7 +171,7 @@ int main()
 
     auto LoBackMin = RA::Date(
         RA::ETimeZone::LOC, 
-        LoDate.GetEpochTime() - SC<int>(RA::ESecondsIn::Minutes)); // back 60 sec or 1 min
+        LoDate.GetEpochTime() - Cast<int>(RA::ESecondsIn::Minutes)); // back 60 sec or 1 min
     cout << LoDate.AdjMin(-1) << endl; // All AdjMin are in place (so use Dup() to get a copy)
     cout << LoBackMin << endl;
     if (LoDate != LoBackMin)
@@ -186,6 +186,10 @@ int main()
     cout << "UTC:          " << Date(UTC).ToUTC() << "Universal Time Coordinated = UTC" << endl;
     cout << "Local to UTC: " << Date(UTC, Date(LOC)) << " = From Local back to UTC" << endl;
     cout << "UTC to Local: " << Date(LOC, Date(UTC)) << " = From UTC back to Local" << endl;
+    cout << endl;
+    cout << "Pacific Time: " << Date(RA::ETimeZone::LOC) << " = From UTC back to Local" << endl;
+    cout << "Pacific Time: " << Date(RA::ETimeZone::PT) << " = From UTC back to Local" << endl;
+    cout << "Eastern Time: " << Date(RA::ETimeZone::ET) << " = From UTC back to Local" << endl;
 
     Date LoDate1(LOC);
     cout << "=======================================================\n";

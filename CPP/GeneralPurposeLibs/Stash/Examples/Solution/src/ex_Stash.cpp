@@ -15,7 +15,6 @@ void BuildStreamDoc(RA::Stash& FoStash)
     Begin()
     PrintStart();
     FoStash.DropCollection();
-    FoStash.SetCollection("MyCollection");
     RA::BSON::Value LoStreamBuilt = RA::BSON::Start{}
         << "name" << "MongoDB"
         << "type" << "database"
@@ -44,7 +43,6 @@ void BuildValueDoc(RA::Stash& FoStash)
     RA::Date::SetAutoCreateStrings(true);
 
     FoStash.DropCollection();
-    FoStash.SetCollection("MyCollection");
 
     // MoDate   = RA::Date(static_cast<xint>(It.at(L"_id").as_object().at(L"oid").as_number().to_uint64()));
     // MoDate   = RA::Date(FoJSON.at(0).as_number().to_uint64());
@@ -86,7 +84,6 @@ void BuildStringDoc(RA::Stash& FoStash)
 {
     Begin()
     PrintStart();
-    FoStash.SetCollection("MyCollection");
     auto LoResult = FoStash << xstring(
         R"({
             "name" : "My Inline String", 
@@ -105,7 +102,6 @@ void UpdateDocumentWithMap(RA::Stash& FoStash)
     Begin()
     PrintStart();
     FoStash.DropCollection();
-    FoStash.SetCollection("MyCollection");
     BuildStringDoc(FoStash);
     FoStash.ToJSON().PrintJson();
     auto LoFind    = RA::BSON::NewValue(xmap{ kvps { "info.x", 203 }, { "info.y", 102 } });
@@ -123,7 +119,6 @@ void UpdateDocumentWithString(RA::Stash& FoStash)
     Begin()
     PrintStart();
     FoStash.DropCollection();
-    FoStash.SetCollection("MyCollection");
     BuildStringDoc(FoStash);
     FoStash.ToJSON().PrintJson();
     auto LoFind = RA::BSON::ToValue(R"({ "info.x" : 203, "info.y" : 102 })"); 
@@ -148,7 +143,6 @@ void GetPrintExamples(RA::Stash& FoStash)
     Begin()
     PrintStart();
     FoStash.DropCollection();
-    FoStash.SetCollection("MyCollection");
     BuildStringDoc(FoStash);
 
     auto LoJson = FoStash.ToJSON();
@@ -162,7 +156,7 @@ void GetPrintExamples(RA::Stash& FoStash)
 
     cout << "Versions[2] = " << LoJson.Key(L"versions").At<xstring>(2) << endl;
 
-    for (auto& LsVersion : LoJson.GetArr<xstring>(L"versions"))
+    for (auto& LsVersion : LoJson.ToArray<xstring>(L"versions"))
         cout << "Version: " << LsVersion << endl;
 
     Rescue();
@@ -177,28 +171,33 @@ void SetPrintValues(RA::Stash& FoStash)
     LoJson[L"_id"] = LnEpoch;
     LoJson[L"Symbol"] = L"Token";
     LoJson[L"Current"] = 280.0;
-    LoJson[L"Variance"] = RA::BSON::NewValue(
+    LoJson[L"JsonDoc"] = RA::BSON::NewValue(
                 "Spread", xmap{kvps
-                    { "high", 285.0 }, 
-                    { "low",  275.0 } },
+                    { "High", 285.0 }, 
+                    { "Low",  275.0 } },
                 "Range", 10.0);
+    LoJson[L"Map"] = xmap{ kvps
+                    { "MapHigh", 555.7 },
+                    { "MapLow",  222.1 } };
+    LoJson[L"Vector"] = xvector{ "one", "two", "three" };
+
 
     FoStash << LoJson.ToBSON();
     FoStash.ToJSON().PrintJson();
 
     // 3 ways to get the same value from the JSON object
+    cout << "Current: " << LoJson[L"Current"] << endl; // Just Print
+    cout << "Current: " << LoJson.Key(L"Current") << endl; // Just Print
     cout << "Current: " << LoJson.Key<double>(L"Current")  << endl; // Key Cast
-    cout << "Current: " << SC<double>(LoJson[L"Current"])  << endl; // static cast
-    cout << "Current: " << LoJson[L"Current"].To<double>() << endl; // Converts obj to double
+    cout << "Current: " << LoJson.Key(L"Current").As<double>() << endl; // Key then convert
+    cout << "Current: " << Cast<double>(LoJson[L"Current"])  << endl; // static cast
+    cout << "Current: " << LoJson[L"Current"].As<double>() << endl; // Converts obj to double
 
-    auto LbSpread = FoStash
-        .Has(RA::BSON::NewKVP("_id", LnEpoch), 
-            L"Variance", L"Spread");
-
+    auto LbSpread = FoStash.Has(RA::BSON::NewKVP("_id", LnEpoch), L"JsonDoc", L"Spread");
     if (LbSpread)
         FoStash
             .FindOne(RA::BSON::NewKVP("_id", LnEpoch))
-            .Key(L"Variance")
+            .Key(L"JsonDoc")
             .Key(L"Spread")
             .PrintJson();
     else
@@ -206,27 +205,31 @@ void SetPrintValues(RA::Stash& FoStash)
     Rescue()
 }
 
+#define PrintTime(__Notation__) cout << "TIME: " __Notation__ " @ " << LoTimer.GetElapsedTime() << endl;
+
 int main() 
 {
-    Nexus<>::Start();
-
+    auto LoTimer = RA::Timer();
+    PrintTime("Start");
+    Nexus<>::Start(); PrintTime("Nexus Started");
+    
     Begin();
-    RA::Stash Stash;
-    Stash.SetDatabase("MyDatabase");
-    Stash.SetCollection("MyCollection");
-    Stash.DropCollection();
-    Stash.SetCollection("MyCollection");
+    RA::Stash Stash; PrintTime("Stash Created");
+    auto Handler = Stash.NewHandle("MyDatabase", "MyCollection"); PrintTime("Stash Handle Created");
+    Stash.DropCollection(); PrintTime("Stash Collection Dropped");
 
-    //BuildStreamDoc(Stash);
-    //BuildValueDoc(Stash);
-    //UpdateDocumentWithMap(Stash);
-    //UpdateDocumentWithString(Stash);
-    //GetPrintExamples(Stash);
-    SetPrintValues(Stash);
+    BuildStreamDoc(Stash); PrintTime("Build Stream Doc");
+    BuildValueDoc(Stash); PrintTime("Build Value Doc");
+    UpdateDocumentWithMap(Stash); PrintTime("Update Document With Map");
+    UpdateDocumentWithString(Stash); PrintTime("Update Document With String");
+    GetPrintExamples(Stash); PrintTime("Get Print Examples");
+    SetPrintValues(Stash); PrintTime("Set Print Values");
 
-    Stash.DropCollection();
+    Stash.DropCollection(); PrintTime("Stash Collection Dropped");
 
     RescuePrint();
+    RA::Stash::ShutdownServerPools();
     Nexus<>::Stop();
+    cout << "End" << endl;
     return 0;
 }

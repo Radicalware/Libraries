@@ -14,7 +14,7 @@ $GPU                 = 'GPU'
 
 Write-Host "Copying Project Folders: "
 Write-Host "1. GeneralPurposeLibs :  Macros, Nexus, Socket"
-Write-Host "                         AES, Iterator, Timer, Date"
+Write-Host "                         AES, Iterator, Timer, Date, TStats"
 Write-Host "                         OS, SYS, Stash, JSON, Mirror"
 Write-Host "2. ExtendedSTL         : Memory, xvector, xstring, xmap"
 Write-Host "3. FunctionalSTL       : re, ac, mc"
@@ -89,6 +89,7 @@ $handler.CopyLib("JSON")
 $handler.CopyLib("Stash")
 $handler.CopyLib("AES")
 $handler.CopyLib("Mirror")
+$handler.CopyLib("TStats")
 
 $handler.dir = $ExtendedSTL
 $handler.CopyLib("Memory")

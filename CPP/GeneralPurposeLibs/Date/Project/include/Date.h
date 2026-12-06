@@ -34,11 +34,139 @@ namespace RA
     enum class ETimeZone
     {
         UTC,  // UTC Time Zone
-        LOC   // Local Time Zone
+        LOC,  // Local Time Zone (creation-time only; resolved to the true zone)
+
+        // North America (Standard / Daylight)
+        // Note: ET/CT/MT/PT are creation-time only (like LOC); they resolve to the
+        //       concrete Standard or Daylight zone based on whether DST is active
+        EST,  // Eastern Standard Time  (UTC-5)
+        EDT,  // Eastern Daylight Time  (UTC-4)
+        ET,   // Eastern Time           (resolves to EST or EDT)
+        // Note: "CST" is unavailable (collides with the CST macro in RawMapping.h); use CT for Central Standard Time
+        CDT,  // Central Daylight Time  (UTC-5)
+        CT,   // Central Time           (UTC-6; resolves to CDT during DST)
+        MST,  // Mountain Standard Time (UTC-7)
+        MDT,  // Mountain Daylight Time (UTC-6)
+        MT,   // Mountain Time          (resolves to MST or MDT)
+        PST,  // Pacific Standard Time  (UTC-8)
+        PDT,  // Pacific Daylight Time  (UTC-7)
+        PT,   // Pacific Time           (resolves to PST or PDT)
+        AKST, // Alaska Standard Time   (UTC-9)
+        AKDT, // Alaska Daylight Time   (UTC-8)
+        HST,  // Hawaii Standard Time   (UTC-10)
+        AST,  // Atlantic Standard Time (UTC-4)
+        ADT,  // Atlantic Daylight Time (UTC-3)
+        NST,  // Newfoundland Standard Time (UTC-3:30)
+        NDT,  // Newfoundland Daylight Time (UTC-2:30)
+
+        // Europe
+        GMT,  // Greenwich Mean Time         (UTC+0)
+        BST,  // British Summer Time         (UTC+1)
+        CET,  // Central European Time       (UTC+1)
+        CEST, // Central European Summer Time(UTC+2)
+        EET,  // Eastern European Time       (UTC+2)
+        EEST, // Eastern European Summer Time(UTC+3)
+        MSK,  // Moscow Standard Time        (UTC+3)
+
+        // Asia / Pacific
+        IST,  // India Standard Time         (UTC+5:30)
+        HKT,  // Hong Kong Time              (UTC+8)
+        SGT,  // Singapore Time              (UTC+8)
+        JST,  // Japan Standard Time         (UTC+9)
+        KST,  // Korea Standard Time         (UTC+9)
+        ACST, // Australian Central Standard Time (UTC+9:30)
+        ACDT, // Australian Central Daylight Time (UTC+10:30)
+        AEST, // Australian Eastern Standard Time (UTC+10)
+        AEDT, // Australian Eastern Daylight Time (UTC+11)
+        NZST, // New Zealand Standard Time   (UTC+12)
+        NZDT  // New Zealand Daylight Time   (UTC+13)
     };
     static const xmap<ETimeZone, xstring> SmZoneToStr{
         { ETimeZone::UTC,  "UTC"  },
-        { ETimeZone::LOC,  "LOC"  }
+        { ETimeZone::LOC,  "LOC"  },
+
+        { ETimeZone::EST,  "EST"  },
+        { ETimeZone::EDT,  "EDT"  },
+        { ETimeZone::ET,   "ET"   },
+        { ETimeZone::CDT,  "CDT"  },
+        { ETimeZone::CT,   "CT"   },
+        { ETimeZone::MST,  "MST"  },
+        { ETimeZone::MDT,  "MDT"  },
+        { ETimeZone::MT,   "MT"   },
+        { ETimeZone::PST,  "PST"  },
+        { ETimeZone::PDT,  "PDT"  },
+        { ETimeZone::PT,   "PT"   },
+        { ETimeZone::AKST, "AKST" },
+        { ETimeZone::AKDT, "AKDT" },
+        { ETimeZone::HST,  "HST"  },
+        { ETimeZone::AST,  "AST"  },
+        { ETimeZone::ADT,  "ADT"  },
+        { ETimeZone::NST,  "NST"  },
+        { ETimeZone::NDT,  "NDT"  },
+
+        { ETimeZone::GMT,  "GMT"  },
+        { ETimeZone::BST,  "BST"  },
+        { ETimeZone::CET,  "CET"  },
+        { ETimeZone::CEST, "CEST" },
+        { ETimeZone::EET,  "EET"  },
+        { ETimeZone::EEST, "EEST" },
+        { ETimeZone::MSK,  "MSK"  },
+
+        { ETimeZone::IST,  "IST"  },
+        { ETimeZone::HKT,  "HKT"  },
+        { ETimeZone::SGT,  "SGT"  },
+        { ETimeZone::JST,  "JST"  },
+        { ETimeZone::KST,  "KST"  },
+        { ETimeZone::ACST, "ACST" },
+        { ETimeZone::ACDT, "ACDT" },
+        { ETimeZone::AEST, "AEST" },
+        { ETimeZone::AEDT, "AEDT" },
+        { ETimeZone::NZST, "NZST" },
+        { ETimeZone::NZDT, "NZDT" }
+    };
+
+    // Fixed offset from UTC in minutes (LOC is intentionally absent; it is resolved at creation)
+    static const xmap<ETimeZone, int> SmZoneToOffsetMinutes{
+        { ETimeZone::UTC,     0 },
+
+        { ETimeZone::EST,  -300 },
+        { ETimeZone::EDT,  -240 },
+        { ETimeZone::ET,   -300 },
+        { ETimeZone::CDT,  -300 },
+        { ETimeZone::CT,   -360 },
+        { ETimeZone::MST,  -420 },
+        { ETimeZone::MDT,  -360 },
+        { ETimeZone::MT,   -420 },
+        { ETimeZone::PST,  -480 },
+        { ETimeZone::PDT,  -420 },
+        { ETimeZone::PT,   -480 },
+        { ETimeZone::AKST, -540 },
+        { ETimeZone::AKDT, -480 },
+        { ETimeZone::HST,  -600 },
+        { ETimeZone::AST,  -240 },
+        { ETimeZone::ADT,  -180 },
+        { ETimeZone::NST,  -210 },
+        { ETimeZone::NDT,  -150 },
+
+        { ETimeZone::GMT,     0 },
+        { ETimeZone::BST,    60 },
+        { ETimeZone::CET,    60 },
+        { ETimeZone::CEST,  120 },
+        { ETimeZone::EET,   120 },
+        { ETimeZone::EEST,  180 },
+        { ETimeZone::MSK,   180 },
+
+        { ETimeZone::IST,   330 },
+        { ETimeZone::HKT,   480 },
+        { ETimeZone::SGT,   480 },
+        { ETimeZone::JST,   540 },
+        { ETimeZone::KST,   540 },
+        { ETimeZone::ACST,  570 },
+        { ETimeZone::ACDT,  630 },
+        { ETimeZone::AEST,  600 },
+        { ETimeZone::AEDT,  660 },
+        { ETimeZone::NZST,  720 },
+        { ETimeZone::NZDT,  780 }
     };
 
     enum class ETimeFormat
@@ -63,19 +191,20 @@ namespace RA
     enum class EMonth { None, Jan, Feb, Mar, Apr, May, Jun, Jul, Aug, Sep, Oct, Nov, Dec };
     enum class EDay { None, Sun, Mon, Tue, Wed, Thr, Fri, Sat };
 
-    extern const xvector<EMonth> SvMonths;
-    extern const xvector<EDay>   SvDays;
+    extern EXI const xvector<EMonth> SvMonths;
+    extern EXI const xvector<EDay>   SvDays;
 
-    extern const xmap<EMonth, xstring> SmMonthToStr;
-    extern const xmap<EMonth, xstring> SmLongMonthToStr;
-    extern const xmap<EDay, xstring>   SmDayToStr;
-    extern const xmap<EDay, xstring>   SmLongDayToStr;
+    extern EXI const xmap<EMonth, xstring> SmMonthToStr;
+    extern EXI const xmap<EMonth, xstring> SmLongMonthToStr;
+    extern EXI const xmap<EDay, xstring>   SmDayToStr;
+    extern EXI const xmap<EDay, xstring>   SmLongDayToStr;
 
     struct ESecondsIn
     {
         istatic CST xint Minutes = 60;
         istatic CST xint Hours = Minutes * 60;
         istatic CST xint Days = Hours * 24;
+        istatic CST xint Year = SCast<xint>(Days * 365.25);
     };
 
     class EXI Date
@@ -107,6 +236,9 @@ namespace RA
             auto GetEMonth() const { return static_cast<EMonth>(tm_mon); }
             auto GetEDay()   const { return static_cast<EDay>(tm_wday); }
 
+            auto GetWeekdayStr() const { return SmDayToStr.at(GetEDay()); }
+            auto GetMonthStr()   const { return SmMonthToStr.at(GetEMonth()); }
+
             auto GetDaylightSavingsTimeFlag() const { return tm_isdst; }
 
             EXI friend std::ostream& operator<<(std::ostream& out, const Format& obj);
@@ -116,23 +248,21 @@ namespace RA
         Date& UpdateAll();
         Date& UpdateStr();
         Date& CreateStr();
-        Date& CreateAll();
+        Date& CreateAll(const RA::ETimeFormat FeFormat = RA::ETimeFormat::None);
         void  AutoCreateAll();
         ~Date();
-        Date() { MnEpochTime = 0; MeZone = ETimeZone::UTC; }
-        bool IsNull() const { return MnEpochTime == 0; }
-        bool operator!() const { return IsNull(); }
-        explicit operator bool() const { return !IsNull(); }
+        Date();
+        bool IsNull() const;
+        bool operator!() const;
+        explicit operator bool() const;
 
         Date(ETimeZone FeEZone);
-        template<typename B, EnableIfSameType(B, bool) = 0>
-        Date(ETimeZone FeEZone, B SbCreateAll);
         Date(ETimeZone FeZone, xint FnEpochTime);
         Date(ETimeZone FeZone, ChronoMilliseconds FnChronoTime);
         Date(ETimeZone FeZone, ChronoSeconds FnChronoTime);
 
         // Format: "2021-06-23 20:00:00"
-        Date(ETimeZone FeZone, const xstring& FsDateTime);
+        Date(ETimeZone FeZone, const xstring& FsDateTime, const bool FbYYYYMMDD = true);
         Date(ETimeZone FeZone, const Format& FoFormat);
         Date(ETimeZone FeZone, int FnYear, int FnMonth, int FnDay, int FnHour, int FnMin, int FnSecond);
         Date(ETimeZone FeZone, int FnYear, int FnMonth, int FnDay);
@@ -147,7 +277,7 @@ namespace RA
         void operator=(const Date& Other);
         void operator=(Date&& Other) noexcept;
 
-        inline Date Dup() const { return Date(MeZone, The); }
+        Date Dup() const;
 
     private:
         IS bool SbAutoFormat = false;
@@ -163,28 +293,38 @@ namespace RA
         IS bool BxAutoFormat() { return SbAutoFormat; }
         IS bool BxAutoCreateStrings() { return SbAutoCreateString; }
         IS bool BxUseDST() { return SbUseDST; }
+        bool BxFuture();
+        bool BxPast();
+        bool BxWeekend() const;
+        bool BxWeekend();
     private:
 
         const xstring& RetWeekdayTimeStr();
+        const xstring& RetWeekdayTimeStrNZ();
         const xstring& RetDateTimeStr();
+        const xstring& RetDateTimeStrNZ();
         const xstring& RetDateStr();
+        const xstring& RetDateStrNZ();
         const xstring& RetEpochTimeStr();
+        const xstring& RetEpochTimeStrNZ();
         const xstring& RetNumericTimeStr();
+        const xstring& RetNumericTimeStrNZ();
         const xstring& RetEpochTimeEvenMillisecondsStr();
+        const xstring& RetEpochTimeEvenMillisecondsStrNZ();
     public:
-        ETimeZone GetZone() const { return MeZone; }
+        ETimeZone GetZone() const;
 
-        RIN auto&       GetStr()   const { if (!MsStrPtr) ThrowIt("String Not Created"); return *MsStrPtr; }
+        const xstring&  GetStr() const ;
         const xstring&  RetStr(RA::ETimeFormat FeFormat = ETimeFormat::None);
               xstring   RetStr(RA::ETimeFormat FeFormat = ETimeFormat::None) const;
         const xstring&  NewStr(RA::ETimeFormat FeFormat = ETimeFormat::None);
               xstring   NewStr(RA::ETimeFormat FeFormat = ETimeFormat::None) const;
 
         
-        RIN auto&       GetFormat() const { if (!MoFormatPtr) ThrowIt("Format Not Created"); return *MoFormatPtr; }
-        Date::Format&   RetFormat();
-        bool            BxFormatted() const { return MoFormatPtr != nullptr; }
-        bool            BxHasString() const { return MsStrPtr != nullptr; }
+        const RA::Date::Format& GetFormat() const;
+        RA::Date::Format&       RetFormat();
+        bool            BxFormatted() const;
+        bool            BxHasString() const;
         static int      GetDaysInMonth(const int FnYear, const int FnMonth);
         int             GetDaysInMonth();
         void            ClampDayToMonth();
@@ -197,12 +337,18 @@ namespace RA
         ChronoMilliseconds GetChronoMilliseconds() const;
         ChronoSeconds      GetChronoSeconds() const;
 
-        xint            GetEpochTimeInt() const;
+        xint            GetEpochTimeInt()   const;
         int             GetEpochTimeInt32() const;
+        xint            GetEpochTimeInt64() const;
         xint            GetEpochTimeEvenMilliseconds() const { return static_cast<xint>(MnEpochTime) * 1000; }
 
         static void     SetComputerEZone();
+        static void     ConfigureZoneOffsetMap(); // one-time setup of SmZoneOffsetSeconds (incl. resolved LOC offset)
         static int      GetLocalOffsetFromUTC();
+        static int      GetZoneOffsetMinutes(const ETimeZone FeEZone);
+        static int      GetZoneOffsetSeconds(const ETimeZone FeEZone);
+        static int      GetZoneOffsetHours(const ETimeZone FeEZone);
+        static ETimeZone GetLocalETimeZone();
         static int      ConvertOffsetToHours(const ETimeZone FeEZone);
         static int      GetRelativeOffsetSeconds(const ETimeZone FeFrom, const ETimeZone FeTo);
         static int      GetRelativeOffsetHours(const ETimeZone FeFrom, const ETimeZone FeTo);
@@ -235,20 +381,37 @@ namespace RA
         Date ToMin(const int FnMin) const;
         Date ToSecond(const int FnSecond) const;
 
-        Date& AdjBusinessDay(const int FnDay);
-        Date  ToBusinessDay(const int FnDay) const;
+        Date& AdjBusinessDay(const int FnDay, const bool FbSkipHolidays = true);
+        Date  ToBusinessDay(const int FnDay, const bool FbSkipHolidays = true) const;
+
+        static bool BxUsMarketHoliday(const int FnYear, const int FnMonth, const int FnDay);
+        bool BxUsMarketHoliday() const;
+        bool BxUsMarketHoliday();
+
+        Date& AdjNearestBusinessDay(const int FnDirection);
+
+        Date&  ToNearestBusinessDay(const int FnDirection);
+        Date   ToNearestBusinessDay(const int FnDirection) const;
 
         Date& SetToNoon();
         Date& ZeroOutHourMinSec();
 
         ISC double SnDaysInMonth = 365.25 / 12;
 
+        Date& MoveToNewTimeZone(const ETimeZone FeNewZone);
+        Date& SetAsTimeZone(const ETimeZone FeNewZone);
+
     private:
         // Core Data Members that make up RA::Date
         IS int  SnLocalHoursOffset = 0;
         IS int  SnLocalSecondsOffset = 0;
+        IS bool SbLocalIsDST = false;
+
+        IS bool SbZoneOffsetMapConfigured = false;
+        IS xmap<ETimeZone, int> SmZoneOffsetSeconds;
 
         IS bool SbEZoneCalculated = false;
+        void ResolveZone(); // LOC is creation-time only; converts it to the true local zone
         void SetEpochTime(const Date::EpochTime FnEpochTime);
         void SetDateTime(int FnYear, int FnMonth, int FnDay, int FnHour = 0, int FnMin = 0, int FnSecond = 0);
         void SetDateTime();
@@ -257,11 +420,11 @@ namespace RA
         Date::EpochTime MnEpochTime = 0;
         ETimeFormat MeStrFormat = ETimeFormat::DateTime;
         xp<xstring> MsStrPtr = nullptr;
-        xp<Format> MoFormatPtr = nullptr;
+        xp<Format>  MoFormatPtr = nullptr;
 
     public:
-        bool BxLOC() const { return MeZone == ETimeZone::LOC; }
-        bool BxUTC() const { return MeZone == ETimeZone::UTC; }
+        bool BxLOC() const;
+        bool BxUTC() const;
         bool operator==(const Date& Other) const;
         bool operator==(const xint  FnTime) const;
         bool operator==(const Date::EpochTime FnTime) const;
@@ -284,12 +447,16 @@ namespace RA
         Date& operator/=(const xint FnDivisor);
 
     private:
-        istatic const re2::RE2 SnMatchDateTimeCaptureFull =
-            re2::RE2(R"(^(\d\d\d\d)[^\d]+(\d\d)[^\d]+(\d\d)[^\d]+(\d\d)[^\d]+(\d\d)[^\d]+(\d\d).*$)");
-        istatic const std::regex SnDateTimeCaptureFull =
-            std::regex(R"(^(\d\d\d\d)[^\d]+(\d\d)[^\d]+(\d\d)[^\d]+(\d\d)[^\d]+(\d\d)[^\d]+(\d\d).*$)");
-        istatic const std::regex SnDateTimeCaptureHalf =
-            std::regex(R"(^(\d\d\d\d)[^\d]+(\d\d)[^\d]+(\d\d).*$)");
+        istatic const re2::RE2 SoRe2RegexFullUTC =
+            re2::RE2(R"(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z)");
+        istatic const std::regex SoStdRegexFullUTC =
+            std::regex(R"((\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})\.(\d{3})Z)");
+        istatic const re2::RE2 SoRe2RegexFull =
+            re2::RE2(R"(^(\d{4})[^\d]+(\d{2})[^\d]+(\d{2})[^\d]+(\d{2})[^\d]+(\d{2})[^\d]+(\d{2}).*$)");
+        istatic const std::regex SoStdRegexFull =
+            std::regex(R"(^(\d{4})[^\d]+(\d{2})[^\d]+(\d{2})[^\d]+(\d{2})[^\d]+(\d{2})[^\d]+(\d{2}).*$)");
+        istatic const std::regex SoStdRegexHalf =
+            std::regex(R"(^(\d{4})[^\d]+(\d{2})[^\d]+(\d{2}).*$)");
 
         // Global Operators
         EXI friend std::ostream& operator<<(std::ostream& out, const RA::Date& obj);
@@ -304,12 +471,6 @@ namespace RA
 
     static const inline xp<Date>& GetTodayLOCPtr() { return RA::SoTodayLOCPtr; }
     static const inline xp<Date>& GetTodayUTCPtr() { return RA::SoTodayUTCPtr; }
-
-    template<typename B, EnableIfSameType(B, bool) N>
-    inline Date::Date(ETimeZone FeEZone, B SbCreateAll) : Date(FeEZone) {
-        if (SbCreateAll)
-            CreateAll();
-    }
 };
 
 EXI bool operator==(const RA::Date& Left, const xint Right);
@@ -334,3 +495,4 @@ namespace std {
         }
     };
 };
+

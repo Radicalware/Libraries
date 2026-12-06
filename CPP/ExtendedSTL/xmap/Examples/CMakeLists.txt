@@ -19,4 +19,7 @@ list(APPEND PrivateLibs "xstring")
 list(APPEND PrivateLibs "Macros")
 list(APPEND PrivateLibs "xmap")
 
-BuildRadicalSolution(PrivateLibs "")
+set(PublicLibs "")
+list(APPEND PublicLibs "Date")
+
+BuildRadicalSolution(PrivateLibs PublicLibs)

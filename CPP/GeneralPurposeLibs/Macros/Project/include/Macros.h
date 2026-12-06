@@ -212,7 +212,7 @@ namespace RA
 
     template <typename FF, typename... RR>
     void _Support_JoinStr(std::ostringstream& SS, const FF& Frist, const RR&... Rest) {
-        SS << Frist;
+        RA::_Support_JoinStr(SS, Frist);
         RA::_Support_JoinStr(SS, Rest...);
     }
 
@@ -324,15 +324,15 @@ namespace RA
 
 
     template<typename... A>
-    xstring Cat(A... Args) // Concatenate
+    xstring Cat(A&&... Args) // Concatenate
     {
         std::ostringstream OSS;
         (OSS << ... << Args);
-        return OSS;
+        return OSS.str();
     }
 
     template<typename... A>
-    void Print(A... Args) // Concatenate
+    void Print(A&&... Args) // Concatenate
     {
         std::ostringstream OSS;
         (OSS << ... << Args);
@@ -408,7 +408,7 @@ constexpr auto EnumRangeEX(E FnFirst, E LnLastExclusive) {
 // -----------------------------------------------------------------------------------------------------------------------------
 
 template<typename R, typename N>
-UsingArithmetic(R) Cast(const N& Num)
+UsingArithmetic(R) constexpr Cast(const N& Num)
 {
     if constexpr (BxUnsigned(R))
         return static_cast<R>(RA::Round(Num)); // Rounds nearest
@@ -417,21 +417,27 @@ UsingArithmetic(R) Cast(const N& Num)
 }
 
 template<typename R, typename O>
-UsingObject(const R&) Cast(const O& Obj)
+constexpr auto Cast(const O& Obj)
+    -> typename std::enable_if<BxObject(O), std::conditional_t<std::is_base_of_v<R, std::remove_cvref_t<O>>, const R&, R>>::type
 {
     Begin()
-    if constexpr (BxPolymorphic(O))
+    if constexpr (std::is_base_of_v<R, std::remove_cvref_t<O>>)
     {
-        if (auto* p = dynamic_cast<const R*>(&Obj))
-            return *p;
-        ThrowIt("Bad Cast");
+        if constexpr (BxPolymorphic(O))
+        {
+            if (auto* p = dynamic_cast<const R*>(&Obj))
+                return *p;
+            ThrowIt("Bad Cast");
+        }
+        return static_cast<const R&>(Obj);
     }
-    return static_cast<const R&>(Obj);
+    else
+        return static_cast<R>(Obj);
     Rescue()
 }
 
 template<typename R, typename O>
-UsingObject(R) Cast(const O&& Obj)
+UsingObject(R) constexpr Cast(const O&& Obj)
 {
     Begin()
         if constexpr (BxPolymorphic(O))
@@ -445,7 +451,7 @@ UsingObject(R) Cast(const O&& Obj)
 }
 
 template<typename R, typename O>
-UsingObject(R&) Cast(O* Ptr)
+UsingObject(R&) constexpr Cast(O* Ptr)
 {
     Begin()
     if (!Ptr)
@@ -461,7 +467,7 @@ UsingObject(R&) Cast(O* Ptr)
 }
 
 template<typename R, typename O>
-UsingObject(const R&) Cast(const O* Ptr)
+UsingObject(const R&) constexpr Cast(const O* Ptr)
 {
     Begin()
     if (!Ptr)
@@ -477,7 +483,7 @@ UsingObject(const R&) Cast(const O* Ptr)
 }
 
 template<typename R, typename O>
-UsingObject(R*) CastPtr(O* Ptr)
+UsingObject(R*) constexpr CastPtr(O* Ptr)
 {
     Begin()
     if (!Ptr)
@@ -493,7 +499,7 @@ UsingObject(R*) CastPtr(O* Ptr)
 }
 
 template<typename R, typename O>
-UsingObject(const R*) CastPtr(const O* Ptr)
+UsingObject(const R*) constexpr CastPtr(const O* Ptr)
 {
     Begin()
     if (!Ptr)

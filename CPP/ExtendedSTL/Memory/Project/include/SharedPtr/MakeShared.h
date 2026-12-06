@@ -111,3 +111,18 @@ CIN RA::MakeShared(const xint FnLeng, A&&... Args)
 }
 #endif
 // =========================================================================================================
+
+namespace std
+{
+    template<typename T>
+    struct hash<RA::SharedPtr<T>>
+    {
+        xint operator()(const RA::SharedPtr<T>& value) const
+        {
+            return std::hash<T>{}(*value);
+        }
+    };
+}
+
+// =========================================================================================================
+

@@ -66,11 +66,13 @@
 #include "handlers/CMD.h"
 #include "handlers/File.h"
 #include "dir_support/Dir_Type.h"
+#include "Mutex.h"
+
 
 // Note: All Static Functions / Objects start with a CAP
 namespace RA
 {
-    class EXI OS : public OS_O::Dir_Type
+    class EXI OS : public OS_O::Dir_Type, public RA::MutexHandler
     {
     private:
         char m_last_read;
@@ -123,7 +125,7 @@ namespace RA
         // ---------------------------------------------------------------------------------------------
         // Dir Parsing
 
-        static xvector<xstring> GetDirectories(const xstring& folder_start, \
+        static xvector<xstring> GetPaths(const xstring& folder_start, \
             const char mod1 = 'n', const char mod2 = 'n', const char mod3 = 'n');
         // dir(folder_to_start_search_from, mod can match for any of the following 3);
         // r = recursive = search dirs recursivly
@@ -134,7 +136,7 @@ namespace RA
         inline static xvector<xstring> Dir(const xstring& folder_start, \
             const char mod1 = 'n', const char mod2 = 'n', const char mod3 = 'n') 
         {
-            return GetDirectories(folder_start, mod1, mod2, mod3);
+            return GetPaths(folder_start, mod1, mod2, mod3);
         }
 
         // ---------------------------------------------------------------------------------------------

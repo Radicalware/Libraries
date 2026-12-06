@@ -439,18 +439,6 @@ RIN std::vector<T> Nexus<T>::GetAll()
         LoTask.TestException();
         Captures.push_back(LoTask.GetValue());
     }
-    if (MmStrTask.size())
-    {
-        for (std::pair<const std::string, xp<Task<T>>>& TaskPair : MmStrTask)
-        {
-            auto& LoTask = TaskPair.second.Get();
-            if (!LoTask.BxRemoved())
-            {
-                LoTask.TestException();
-                Captures.push_back(LoTask.GetValue());
-            }
-        }
-    }
     Clear();
     return Captures;
 }

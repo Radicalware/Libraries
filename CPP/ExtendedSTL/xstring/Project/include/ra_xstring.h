@@ -53,7 +53,7 @@ class xstring : public std::string
     istatic std::wstring_convert<std::codecvt_utf8_utf16<wchar_t>> SoConverter;
 public:
     using type = xstring;
-    using std::string::basic_string;
+    using std::string::string;
 
     static const xstring StaticClass;
 
@@ -137,7 +137,8 @@ public:
     void Print(const char chr1, const char chr2 = ' ') const;
     void Print(const char* chr1, const char* chr2 = "\0") const;
 
-    std::string   ToStdString() const;
+    const std::string& ToStdString() const;
+          std::string& ToStdString();
     std::wstring  ToStdWString() const;
 #if _HAS_CXX20
     RA::SharedPtr<unsigned char[]> ToUnsignedChar() const;
@@ -150,11 +151,16 @@ public:
     xstring ToUpper()  const;
     xstring ToLower()  const;
     xstring ToProper() const;
+    xstring ToPascalCase() const;
 
     xstring operator*(int total) const;
     void operator*=(int total);
 
     xstring Reverse() const;
+
+    template<typename T, typename = EnableIf(BxArithmetic(T))>
+    IS xstring FromNumber(const T Value) { return std::to_string(Value); }
+
     // =================================================================================================================================
 
     xvector<xstring> SingleSplit(xint loc) const;
@@ -187,28 +193,29 @@ public:
     xvector<xstring> FindAll(const re2::RE2& FsRex) const;
     xvector<xstring> FindWalk(const re2::RE2& FsRex) const;
 
-    xstring  Sub(const RE2& FsRex, const std::string& FsReplacement) const;
-    xstring  Sub(const RE2& FsRex, const re2::StringPiece& FsReplacement) const;
-    xstring  Sub(const RE2& FsRex, const char* FsReplacement) const;
-    xstring  Sub(const char FsRex, const char FsReplacement)  const { auto Str = The; return Str.InSub(FsRex, FsReplacement); }
-    xstring  Sub(const char FsRex, const char* FsReplacement) const { auto Str = The; return Str.InSub(FsRex, FsReplacement); }
+    xstring  Sub(const RE2& FsRex, const std::string& FsReplace) const;
+    xstring  Sub(const RE2& FsRex, const re2::StringPiece& FsReplace) const;
+    xstring  Sub(const RE2& FsRex, const char* FsReplace) const;
+    xstring  Sub(const char FsRex, const char FsReplace)  const { auto Str = The; return Str.InSub(FsRex, FsReplace); }
+    xstring  Sub(const char FsRex, const char* FsReplace) const { auto Str = The; return Str.InSub(FsRex, FsReplace); }
 
-    xstring& InSub(const RE2& FsRex, const std::string& FsReplacement);
-    xstring& InSub(const RE2& FsRex, const re2::StringPiece& FsReplacement);
-    xstring& InSub(const RE2& FsRex, const char* FsReplacement);
+    xstring& InSub(const RE2& FsRex, const std::string& FsReplace);
+    xstring& InSub(const RE2& FsRex, const re2::StringPiece& FsReplace);
+    xstring& InSub(const RE2& FsRex, const char* FsReplace);
 
     xstring& InRemove(const char FsRex);
     xstring    Remove(const char val) const;
 
-    xstring& InSub(const char FsRex, const char FsReplacement);
-    xstring& InSub(const char FsRex, const char* FsReplacement);
-    xstring& InSub(const char FsRex, const xstring& FsReplacement);
+    xstring& InSub(const char FsRex, const char FsReplace);
+    xstring& InSub(const char FsRex, const char* FsReplace);
+    xstring& InSub(const char FsRex, const xstring& FsReplace);
 
-    xstring IfFindReplace(const RE2& LoFind, const RE2& LoReplace, const std::string& FsReplacement) const;
+    xstring IfFindReplace(const RE2& LoFind, const RE2& LoReplace, const std::string& FsReplace) const;
 
-    // #endif
+// #endif
+    xstring Replace(const char FcVal, const xstring& FsReplace) const;
 
-        //   match is based on regex_match
+    //   match is based on regex_match
     bool Match(const std::regex& FsRex) const;
     bool Match(const xstring& FsPattern, RXM::Type FeMod = RXM::ECMAScript) const;
     bool Match(const char* FsTarget, RXM::Type FeMod = RXM::ECMAScript) const;
@@ -280,15 +287,15 @@ public:
 
     // =================================================================================================================================
 
-    xstring Sub(const std::regex& FsRex, const std::string& FsReplacement) const;
-    xstring Sub(const std::string& FsPattern, const std::string& FsReplacement, RXM::Type FeMod = RXM::ECMAScript) const;
-    xstring Sub(const char* FsPattern, const std::string& FsReplacement, RXM::Type FeMod = RXM::ECMAScript) const;
-    xstring Sub(const char* FsPattern, const char* FsReplacement, RXM::Type FeMod = RXM::ECMAScript) const;
+    xstring Sub(const std::regex& FsRex, const std::string& FsReplace) const;
+    xstring Sub(const std::string& FsPattern, const std::string& FsReplace, RXM::Type FeMod = RXM::ECMAScript) const;
+    xstring Sub(const char* FsPattern, const std::string& FsReplace, RXM::Type FeMod = RXM::ECMAScript) const;
+    xstring Sub(const char* FsPattern, const char* FsReplace, RXM::Type FeMod = RXM::ECMAScript) const;
 
-    xstring IfFindReplace(const std::regex& LoFind, const std::regex& LoReplace, const std::string& FsReplacement) const;
-    xstring IfFindReplace(const std::string& LsFind, const std::string& LsReplace, const std::string& FsReplacement, RXM::Type FeMod = RXM::ECMAScript) const;
-    xstring IfFindReplace(const char* LsFind, const char* LsReplace, const std::string& FsReplacement, RXM::Type FeMod = RXM::ECMAScript) const;
-    xstring IfFindReplace(const char* LsFind, const char* LsReplace, const char* FsReplacement, RXM::Type FeMod = RXM::ECMAScript) const;
+    xstring IfFindReplace(const std::regex& LoFind, const std::regex& LoReplace, const std::string& FsReplace) const;
+    xstring IfFindReplace(const std::string& LsFind, const std::string& LsReplace, const std::string& FsReplace, RXM::Type FeMod = RXM::ECMAScript) const;
+    xstring IfFindReplace(const char* LsFind, const char* LsReplace, const std::string& FsReplace, RXM::Type FeMod = RXM::ECMAScript) const;
+    xstring IfFindReplace(const char* LsFind, const char* LsReplace, const char* FsReplace, RXM::Type FeMod = RXM::ECMAScript) const;
 
     xstring& Trim();
     xstring& LeftTrim();
@@ -317,6 +324,18 @@ public:
     double    ToDouble()   const;
     float     ToFloat()    const;
     bool      ToBool()     const;
+
+    template<typename T>
+    T To() const {
+        if      constexpr (BxSameType(T, int)) return ToInt();
+        else if constexpr (BxSameType(T, long)) return ToLong();
+        else if constexpr (BxSameType(T, long long)) return ToLongLong();
+        else if constexpr (BxSameType(T, xint)) return To64();
+        else if constexpr (BxSameType(T, double)) return ToDouble();
+        else if constexpr (BxSameType(T, float)) return ToFloat();
+        else if constexpr (BxSameType(T, bool)) return ToBool();
+        else static_assert(false, "Unsupported type for xstring::To()");
+    }
 
     // =================================================================================================================================
 

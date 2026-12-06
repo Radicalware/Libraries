@@ -151,10 +151,16 @@ public:
     RIN bool FullMatchAll(const re2::RE2& in_pattern) const;
     RIN bool MatchOne(const re2::RE2& in_pattern) const;
     RIN bool MatchAll(const re2::RE2& in_pattern) const;
-    RIN xvector<T> Take(const re2::RE2& in_pattern) const;
-    RIN xvector<T> Remove(const re2::RE2& in_pattern) const;
+    RIN xvector<T> TakePattern(const re2::RE2& in_pattern) const;
+    RIN xvector<T> RemovePattern(const re2::RE2& in_pattern) const;
     RIN xvector<T> SubAll(const re2::RE2& in_pattern, const std::string& replacement) const;
 #endif // !UsingNVCC
+
+    RIN void InRemove(const T& Item);
+    RIN void InTake(const T& Item);
+
+    RIN auto Remove(const T& Item) const { auto Other = The; Other.InRemove(Item); return Other; }
+    RIN auto Take(const T& Item)   const { auto Other = The; Other.InTake(Item); return Other; }
 
     RIN bool FullMatchOne(const std::string& in_pattern) const;
     RIN bool FullMatchOne(char const* in_pattern) const;
@@ -838,7 +844,7 @@ RIN bool ValXVector<T>::MatchAll(const re2::RE2& in_pattern) const
 }
 
 template<typename T>
-RIN xvector<T> ValXVector<T>::Take(const re2::RE2& in_pattern) const
+RIN xvector<T> ValXVector<T>::TakePattern(const re2::RE2& in_pattern) const
 {
     xvector<T> RetVec;
     RetVec.reserve(The.size() + 1);
@@ -850,7 +856,7 @@ RIN xvector<T> ValXVector<T>::Take(const re2::RE2& in_pattern) const
 }
 
 template<typename T>
-RIN xvector<T> ValXVector<T>::Remove(const re2::RE2& in_pattern) const
+RIN xvector<T> ValXVector<T>::RemovePattern(const re2::RE2& in_pattern) const
 {
     xvector<T> RetVec;
     RetVec.reserve(The.size() + 1);
@@ -874,6 +880,21 @@ RIN xvector<T> ValXVector<T>::SubAll(const re2::RE2& in_pattern, const std::stri
     return RetVec;
 }
 #endif
+
+template<typename T>
+inline void ValXVector<T>::InRemove(const T& Item)
+{
+    The.erase(std::remove(The.begin(), The.end(), Item), The.end());
+}
+
+template<typename T>
+inline void ValXVector<T>::InTake(const T& Item)
+{
+    The.erase(
+        std::remove_if(The.begin(), The.end(),
+            [&Item](const T& Value) { return !(Value == Item); }),
+        The.end());
+}
 
 // =============================================================================================================
 
@@ -997,7 +1018,7 @@ RIN xvector<T> ValXVector<T>::TakePattern(const std::string& in_pattern) const
     }
     return RetVec;
 #else
-    return The.Take(re2::RE2(in_pattern));
+    return The.TakePattern(re2::RE2(in_pattern));
 #endif
 }
 
@@ -1014,7 +1035,7 @@ RIN xvector<T> ValXVector<T>::RemovePattern(const std::string& in_pattern) const
     }
     return RetVec;
 #else
-    The.Remove(re2::RE2(in_pattern));
+    return The.RemovePattern(re2::RE2(in_pattern));
 #endif
 }
 

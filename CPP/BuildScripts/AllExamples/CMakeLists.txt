@@ -88,6 +88,8 @@ AddExecutable("GeneralPurposeLibs" "SYS")
 AddExecutable("GeneralPurposeLibs" "Socket")
 AddExecutable("GeneralPurposeLibs" "Stash")
 AddExecutable("GeneralPurposeLibs" "AES")
+AddExecutable("GeneralPurposeLibs" "Mirror")
+AddExecutable("GeneralPurposeLibs" "TStats")
 
 AddExecutable("ModdedObjects" "CC")
 
@@ -121,6 +123,8 @@ find_package(JSON)
 find_package(Stash)
 find_package(AES)
 find_package(Socket)
+find_package(Mirror)
+find_package(TStats)
 # find_package(CudaBridge) # TODO: RE-ADD
 
 find_package(cpprestsdk CONFIG REQUIRED)

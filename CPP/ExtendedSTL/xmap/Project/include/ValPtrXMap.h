@@ -62,6 +62,12 @@ public:
     //inline V& operator[](const K& key);
     //inline const V& operator[](const K& key) const;
 
+    inline V& operator[](const K& key);
+    inline const V& operator[](const K& key) const;
+
+    inline V*& KeyPtr(const K& key);
+    inline V* const& KeyPtr(const K& key) const;
+
     inline void operator+=(const xmap<K,V*,H>& other);
     inline xmap<K,V*,H> operator+(const xmap<K,V*,H>& other) const;
 
@@ -288,6 +294,46 @@ inline constexpr bool xmap<K,V*,H>::operator()(const K& iKey, const V& iValue) c
 //{
 //    return (*this)[key];
 //}
+
+template<typename K, typename V, typename H>
+inline V& xmap<K,V*,H>::operator[](const K& key)
+{
+    auto it = this->find(key);
+    if (it == this->end())
+        ThrowIt("No Key: ", key);
+    if (it->second == nullptr)
+        ThrowIt(key, " has nullptr value");
+    return *it->second;
+}
+
+template<typename K, typename V, typename H>
+inline const V& xmap<K,V*,H>::operator[](const K& key) const
+{
+    auto it = this->find(key);
+    if (it == this->end())
+        ThrowIt("No Key: ", key);
+    if (it->second == nullptr)
+        ThrowIt(key, " has nullptr value");
+    return *it->second;
+}
+
+template<typename K, typename V, typename H>
+inline V*& xmap<K,V*,H>::KeyPtr(const K& key)
+{
+    auto it = this->find(key);
+    if (it == this->end())
+        ThrowIt("No Key: ", key);
+    return it->second;
+}
+
+template<typename K, typename V, typename H>
+inline V* const& xmap<K,V*,H>::KeyPtr(const K& key) const
+{
+    auto it = this->find(key);
+    if (it == this->end())
+        ThrowIt("No Key: ", key);
+    return it->second;
+}
 
 template<typename K, typename V, typename H>
 inline void xmap<K,V*,H>::operator+=(const xmap<K,V*,H>& other)

@@ -19,6 +19,15 @@
 
 
 
+template<typename T>
+struct XVectorTraits;
+
+template<typename T, typename enabler_t>
+struct XVectorTraits<xvector<T, enabler_t>>
+{
+    using value_type = T;
+};
+
 
 template<typename T>
 class BaseXVector : public std::vector<T, std::allocator<T>>, public RA::MutexHandler
@@ -90,9 +99,13 @@ public:
 
     xvector<xvector<T>> RIN Split(xint FnSplinters) const;
 
-    RIN void Remove(const xint Idx);
-    RIN void RemoveAll() { The.erase(The.begin(), The.end()); }
-    RIN void RemoveLast() { The.pop_back(); }
+    RIN void InRemoveIdx(const xint Idx);
+    RIN void InRemoveAll() { The.erase(The.begin(), The.end()); }
+    RIN void InEraseAll() { The.erase(The.begin(), The.end()); }
+    RIN void InClearAll() { The.erase(The.begin(), The.end()); }
+    RIN void InRemoveLast() { The.pop_back(); }
+
+    RIN xvector<T> GetUnique() const;
 
     RIN void ResizeToIdx(const xint FSize) { The.resize(FSize + 1); }
     //RIN void Resize     (const xint FSize) { The.resize(FSize); }
@@ -114,6 +127,12 @@ public:
     template<typename F> RIN void LoopAllSeq(F&& FfFunction);
 
     std::string GetString() const;
+
+    template<typename V = T>
+    RIN std::enable_if_t<BxSameType(V, T), xvector<typename XVectorTraits<V>::value_type>> Combine() const;
+
+    RIN auto Find(const T& Item) const { return std::find(The.begin(), The.end(), Item); }
+    RIN auto ReverseFind(const T& Item) const { return std::find(The.rbegin(), The.rend(), Item); }
 };
 
 template<typename T>
@@ -296,6 +315,19 @@ bool RIN BaseXVector<T>::operator!=(const xint value) const
 }
 
 template<typename T>
+RIN xvector<T> BaseXVector<T>::GetUnique() const
+{
+    std::set<T> LvSet;
+    xvector<T> LvUnique;
+    for (const auto& Elem : The)
+    {
+        if (LvSet.insert(Elem).second)
+            LvUnique.push_back(Elem);
+    }
+    return LvUnique;
+}
+
+template<typename T>
 xvector<xvector<T>> RIN BaseXVector<T>::Split(xint FnSplinters) const
 {
     xvector<xvector<T>> RetVec;
@@ -323,7 +355,7 @@ xvector<xvector<T>> RIN BaseXVector<T>::Split(xint FnSplinters) const
 }
 
 template<typename T>
-RIN void BaseXVector<T>::Remove(const xint Idx)
+RIN void BaseXVector<T>::InRemoveIdx(const xint Idx)
 {
     if (Idx >= The.size())
         return;
@@ -467,6 +499,25 @@ inline std::string BaseXVector<T>::GetString() const
     }
     LStream << ']';
     return LStream.str();
+}
+
+template<typename T>
+template<typename V>
+RIN std::enable_if_t<BxSameType(V, T), xvector<typename XVectorTraits<V>::value_type>> BaseXVector<T>::Combine() const
+{
+    using O = typename XVectorTraits<V>::value_type;
+
+    xint LvSize = 0;
+    for (const auto& LvVector : The)
+        LvSize += LvVector.size();
+
+    xvector<O> LvRet;
+    LvRet.Reserve(LvSize);
+
+    for (const auto& LvVector : The)
+        LvRet.insert(LvRet.end(), LvVector.begin(), LvVector.end());
+
+    return LvRet;
 }
 
 template<typename T>

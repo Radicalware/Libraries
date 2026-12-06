@@ -62,8 +62,8 @@ public:
     inline constexpr bool operator()(const K& iKey) const;
     inline constexpr bool operator()(const K& iKey, const V& iValue) const;
 
-    //inline const V& operator[](const K& key) const;
-    //inline V& operator[](const K& key);
+    inline const V& operator[](const K& input) const;
+    inline V& operator[](const K& input);
 
     inline void operator+=(const xmap<K, V, H>& other);
     inline constexpr xmap<K, V, H> operator+(const xmap<K, V, H>& other) const;
@@ -293,17 +293,19 @@ inline constexpr bool xmap<K, V, H>::operator()(const K& iKey, const V& iValue) 
         return false;
 }
 
-//template<typename K, typename V, typename H>
-//inline const V& xmap<K, V, H>::operator[](const K& key) const
-//{
-//    return (*this)[key];
-//}
-//
-//template<typename K, typename V, typename H>
-//inline V& xmap<K, V, H>::operator[](const K& key)
-//{
-//    return (*this)[key];
-//}
+template<typename K, typename V, typename H>
+inline const V& xmap<K, V, H>::operator[](const K& key) const
+{
+    return Key(key);
+}
+
+template<typename K, typename V, typename H>
+inline V& xmap<K, V, H>::operator[](const K& key)
+{
+    if (!The.contains(key))
+        The.emplace(key, V());
+    return BaseXMap<K, V, H>::operator[](key);
+}
 
 template<typename K, typename V, typename H>
 inline void xmap<K, V, H>::operator+=(const xmap<K, V, H>& other)

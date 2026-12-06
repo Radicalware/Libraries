@@ -596,8 +596,9 @@ RA::OS RA::OS::Write(const xstring& content, bool store /* = false */)
 }
 
 
-xvector<xstring> RA::OS::GetDirectories(const xstring& folder_start, const char mod1, const char mod2, const char mod3)
+xvector<xstring> RA::OS::GetPaths(const xstring& folder_start, const char mod1, const char mod2, const char mod3)
 {
+    const char* options = nullptr;
     Begin();
     // recursive = search foldres recursivly
     // folders   = return folders in search
@@ -605,14 +606,16 @@ xvector<xstring> RA::OS::GetDirectories(const xstring& folder_start, const char 
 
     if (!folder_start.size()) return xvector<xstring>();
 
-    xstring search_path = RA::OS::FullPath(folder_start);
+    xstring search_path = RA::OS::FullPath(folder_start);;
+    if (!RA::OS::HasDir(search_path))
+        ThrowIt("Folder Not Found: ", search_path);
+    
     xvector<xstring> track_vec;
 
     if (folder_start == "" || (!RA::OS::HasDir(search_path))) {
         return track_vec;
     }
 
-    const char* options = nullptr;
     options = new const char[4]{ mod1, mod2, mod3, '\0' };
 
     bool files = false;
@@ -633,13 +636,13 @@ xvector<xstring> RA::OS::GetDirectories(const xstring& folder_start, const char 
         return xvector<xstring>(1, xstring());
     }
     Dir_Continued(search_path, track_vec, directories, files, recursive);
-    delete[] options;
+    HostDelete(options);
 
     for (xstring& str : track_vec)
         str.RemoveNulls();
 
     return track_vec;
-    Rescue();
+    Rescue([&options]() { HostDelete(options); });
 }
 
 RA::OS& RA::OS::RunConsoleCommand(const xstring& command, char leave)

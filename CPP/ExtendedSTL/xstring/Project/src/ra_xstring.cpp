@@ -1,5 +1,6 @@
 ﻿#pragma warning (disable : 26444) // allow anynomous objects
 #pragma warning (disable : 26812) // allow normal enums from STL
+#pragma warning (disable : 4244)  // Allow wchar to char
 
 #include "ra_xstring.h"
 #include <stdlib.h>
@@ -56,9 +57,9 @@ xstring::xstring(const wchar_t* chrs)
     The = RA::WTXS(chrs);
 }
 
-xstring::xstring(const std::wstring& wstr)
+xstring::xstring(const std::wstring& wstr) :
+    std::string(wstr.begin(), wstr.end())
 {
-    The = RA::WTXS(wstr.c_str());
 }
 
 xstring::operator std::string() const {
@@ -267,13 +268,18 @@ void xstring::Print(const char* chr1, const char* chr2) const
         std::cout << The << chr1 << '\n';
 }
 
-std::string xstring::ToStdString() const {
-    return std::string(The.c_str()); // todo: return only from the base class
+const std::string& xstring::ToStdString() const {
+    return *reinterpret_cast<const std::string*>(&The);
+}
+
+std::string& xstring::ToStdString() {
+    return *reinterpret_cast<std::string*>(&The);
 }
 
 std::wstring xstring::ToStdWString() const
 {
-    return SoConverter.from_bytes(The);
+    std::wstring Ret(The.begin(), The.end());
+    return Ret;
 }
 
 #if _HAS_CXX20
@@ -365,6 +371,30 @@ xstring xstring::ToProper() const
         {
             ret_str += std::toupper((*it), loc);
             FirstPass = false;
+        }
+        else
+            ret_str += std::tolower((*it), loc);
+    }
+    return ret_str;
+}
+
+xstring xstring::ToPascalCase() const
+{
+    xstring ret_str;
+    std::locale loc;
+    bool NewWord = true;
+    for (xstring::const_iterator it = The.begin(); it != The.end(); it++)
+    {
+        if (!std::isalnum((*it), loc))
+        {
+            NewWord = true;
+            continue;
+        }
+
+        if (NewWord)
+        {
+            ret_str += std::toupper((*it), loc);
+            NewWord = false;
         }
         else
             ret_str += std::tolower((*it), loc);
@@ -651,47 +681,49 @@ xvector<xstring> xstring::FindWalk(const re2::RE2& FsRex) const
     return retv;
 }
 
-xstring xstring::Sub(const RE2& FsRex, const std::string& FsReplacement) const
+xstring xstring::Sub(const RE2& FsRex, const std::string& FsReplace) const
 {
     std::string ret = The.c_str();
-    RE2::GlobalReplace(&ret, FsRex, FsReplacement);
+    RE2::GlobalReplace(&ret, FsRex, FsReplace);
     return ret;
 }
 
-xstring xstring::Sub(const RE2& FsRex, const re2::StringPiece& FsReplacement) const
+xstring xstring::Sub(const RE2& FsRex, const re2::StringPiece& FsReplace) const
 {
     std::string ret = The.c_str();
-    RE2::GlobalReplace(&ret, FsRex, FsReplacement);
+    RE2::GlobalReplace(&ret, FsRex, FsReplace);
     return ret;
 }
 
-xstring xstring::Sub(const RE2& FsRex, const char* FsReplacement) const
+xstring xstring::Sub(const RE2& FsRex, const char* FsReplace) const
 {
     std::string ret = The.c_str();
-    RE2::GlobalReplace(&ret, FsRex, re2::StringPiece(FsReplacement));
+    RE2::GlobalReplace(&ret, FsRex, re2::StringPiece(FsReplace));
     return ret;
 }
 
-xstring& xstring::InSub(const RE2& FsRex, const std::string& FsReplacement)
+xstring& xstring::InSub(const RE2& FsRex, const std::string& FsReplace)
 {
-    RE2::GlobalReplace(this, FsRex, FsReplacement);
+    RE2::GlobalReplace(this, FsRex, FsReplace);
     return The;
 }
 
-xstring& xstring::InSub(const RE2& FsRex, const re2::StringPiece& FsReplacement)
+xstring& xstring::InSub(const RE2& FsRex, const re2::StringPiece& FsReplace)
 {
-    RE2::GlobalReplace(this, FsRex, FsReplacement);
+    RE2::GlobalReplace(this, FsRex, FsReplace);
     return The;
 }
 
-xstring& xstring::InSub(const RE2& FsRex, const char* FsReplacement)
+xstring& xstring::InSub(const RE2& FsRex, const char* FsReplace)
 {
-    RE2::GlobalReplace(this, FsRex, FsReplacement);
+    RE2::GlobalReplace(this, FsRex, FsReplace);
     return The;
 }
 
 xstring& xstring::InRemove(const char FsRex)
 {
+    if (not contains(FsRex))
+        return The;
     const auto LnSize = Size();
     xint LnTargetIdx = 0;
     for (xint LnIdx = 0; LnIdx < LnSize; ++LnIdx)
@@ -699,7 +731,7 @@ xstring& xstring::InRemove(const char FsRex)
         if (The[LnIdx] != FsRex)
             The[LnTargetIdx++] = The[LnIdx];
     }
-    The.resize(LnTargetIdx);
+    The.erase(LnTargetIdx);
     return The;
 }
 
@@ -713,40 +745,40 @@ xstring xstring::Remove(const char val) const
     return Str;
 }
 
-xstring& xstring::InSub(const char FsRex, const char FsReplacement)
+xstring& xstring::InSub(const char FsRex, const char FsReplace)
 {
     for (char& Chr : The)
         if (Chr == FsRex)
-            Chr = FsReplacement;
+            Chr = FsReplace;
     return The;
 }
 
-xstring& xstring::InSub(const char FsRex, const char* FsReplacement)
+xstring& xstring::InSub(const char FsRex, const char* FsReplace)
 {
-    const auto LnSize = strlen(FsReplacement);
+    const auto LnSize = strlen(FsReplace);
     if (!LnSize)
         return The;
     for (xint i = Size(); i > 0; --i)
     {
         if (The[i] != FsRex)
             continue;
-        The[i] = FsReplacement[0];
+        The[i] = FsReplace[0];
         if (LnSize > 1)
-            The.insert(i, &FsReplacement[1]);
+            The.insert(i, &FsReplace[1]);
     }
     return The;
 }
 
-xstring& xstring::InSub(const char FsRex, const xstring& FsReplacement)
+xstring& xstring::InSub(const char FsRex, const xstring& FsReplace)
 {
-    const auto LnSize = FsReplacement.size();
+    const auto LnSize = FsReplace.size();
     for (xint i = Size(); i > 0; --i)
     {
         if (The[i] != FsRex)
             continue;
-        The[i] = FsReplacement[0];
+        The[i] = FsReplace[0];
         if (LnSize > 1)
-            The.insert(i, &FsReplacement.c_str()[1]);
+            The.insert(i, &FsReplace.c_str()[1]);
     }
     return The;
 }
@@ -760,6 +792,28 @@ xstring xstring::IfFindReplace(const RE2& LoFind, const RE2& LoReplace, const st
         return ret;
     }
     return The;
+}
+xstring xstring::Replace(const char FcVal, const xstring& FsReplace) const
+{
+    std::string LoRet;
+    xint LnCount = 0;
+    for (char c : The)
+        LnCount += (c == FcVal);
+
+    if (LnCount == 0)
+        return The;
+
+    LoRet.reserve(The.size() + LnCount * (FsReplace.size() - 1));
+
+    for (char c : The)
+    {
+        if (c == FcVal)
+            LoRet.append(FsReplace);
+        else
+            LoRet.push_back(c);
+    }
+
+    return LoRet;
 }
 // #endif
 // =========================================================================================================================
@@ -1102,20 +1156,20 @@ xint xstring::Count(const xstring& FsPattern) const {
 
 // =========================================================================================================================
 
-xstring xstring::Sub(const std::regex& FsRex, const std::string& FsReplacement) const {
-    return std::regex_replace(c_str(), FsRex, FsReplacement);
+xstring xstring::Sub(const std::regex& FsRex, const std::string& FsReplace) const {
+    return std::regex_replace(c_str(), FsRex, FsReplace);
 }
 
-xstring xstring::Sub(const std::string& FsPattern, const std::string& FsReplacement, RXM::Type FeMod) const {
-    return std::regex_replace(c_str(), std::regex(FsPattern, FeMod), FsReplacement);
+xstring xstring::Sub(const std::string& FsPattern, const std::string& FsReplace, RXM::Type FeMod) const {
+    return std::regex_replace(c_str(), std::regex(FsPattern, FeMod), FsReplace);
 }
 
-xstring xstring::Sub(const char* FsPattern, const std::string& FsReplacement, RXM::Type FeMod) const {
-    return std::regex_replace(c_str(), std::regex(FsPattern, FeMod), FsReplacement);
+xstring xstring::Sub(const char* FsPattern, const std::string& FsReplace, RXM::Type FeMod) const {
+    return std::regex_replace(c_str(), std::regex(FsPattern, FeMod), FsReplace);
 }
 
-xstring xstring::Sub(const char* FsPattern, const char* FsReplacement, RXM::Type FeMod) const {
-    return std::regex_replace(c_str(), std::regex(FsPattern, FeMod), FsReplacement);
+xstring xstring::Sub(const char* FsPattern, const char* FsReplace, RXM::Type FeMod) const {
+    return std::regex_replace(c_str(), std::regex(FsPattern, FeMod), FsReplace);
 }
 
 
@@ -1440,24 +1494,17 @@ xstring xstring::ToInvertedColor() const {
 xstring RA::WTXS(const wchar_t* wstr) {
     if (!wstr || !*wstr)
         return xstring::StaticClass;
-    xstring str;
-    const xint Max = wcslen(wstr);
-    str.resize(Max);
-    char* dst = str.data();
-    for (xint i = 0; i < Max; ++i)
-        dst[i] = static_cast<char>(wstr[i]);
-    return str;
+    xstring Ret;
+    Ret.reserve(wcslen(wstr));
+    for (const wchar_t* p = wstr; *p; ++p)
+        Ret.push_back(static_cast<char>(*p));
+    return Ret;
 }
 
 xstring RA::WTXS(const std::wstring& wstr) {
     if (!wstr.size())
         return xstring::StaticClass;
-    xstring str;
-    str.resize(wstr.size());
-    xint loc = 0;
-    for(auto Char : wstr)
-        str[loc++] = static_cast<char>(Char); // can't use std::move between 2 different types
-    return str;
+    return xstring(wstr.begin(), wstr.end());
 }
 
 
@@ -1504,3 +1551,5 @@ xstring operator+(const char* const First, std::wstring&& Second)
 }
 
 // ---------------------------------------------------------------
+
+#pragma warning(pop) // add back warning (wchar to char) data loss warning

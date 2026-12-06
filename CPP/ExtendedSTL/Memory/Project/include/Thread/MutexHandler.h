@@ -19,6 +19,11 @@ namespace RA
         RIN void      Unlock()        { return ReadyMutex().Unlock(); }
         RIN void      Unlock()  const { return GetMutex().Unlock(); }
 
+        template<typename F>
+        inline auto   NewLock(F&& FoFunction)       { return ReadyMutex().NewLock(FoFunction); }
+        template<typename F>
+        inline auto   NewLock(F&& FoFunction) const { return GetMutex().NewLock(FoFunction); }
+
     protected:
                 xint MnMutexID = 0;
         istatic xint SnMutexCount = 0;
