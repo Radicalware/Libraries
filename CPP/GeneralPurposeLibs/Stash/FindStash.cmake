@@ -30,6 +30,7 @@ set(LibList
 list(REMOVE_DUPLICATES UsedVcpkgLibs)
 set(COMBINED_LIST ${PreStaticLibLst} ${UsedVcpkgLibs})
 list(REMOVE_DUPLICATES COMBINED_LIST)
+list(REMOVE_ITEM COMBINED_LIST ${LIB})
 link_libraries(${LIB}
     ${COMBINED_LIST}
 )

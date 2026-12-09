@@ -148,15 +148,15 @@ void GetPrintExamples(RA::Stash& FoStash)
     auto LoJson = FoStash.ToJSON();
     LoJson.PrintJson();
 
-    auto LsName = LoJson.Key<xstring>(L"name");
+    auto LsName = LoJson.Key<xstring>("name");
     cout << "Name: " << LsName << endl; // Is String
-    cout << "Name: " << LoJson.Key(L"name") << endl; // converts obj to string
-    cout << "Name: " << LoJson.Key(L"name").ToString() << endl; // converts obj to string
-    cout << "Name: " << LoJson.Key<xstring>(L"name") << endl; // Is String
+    cout << "Name: " << LoJson.Key("name") << endl; // converts obj to string
+    cout << "Name: " << LoJson.Key("name").ToString() << endl; // converts obj to string
+    cout << "Name: " << LoJson.Key<xstring>("name") << endl; // Is String
 
-    cout << "Versions[2] = " << LoJson.Key(L"versions").At<xstring>(2) << endl;
+    cout << "Versions[2] = " << LoJson.Key("versions").At<xstring>(2) << endl;
 
-    for (auto& LsVersion : LoJson.ToArray<xstring>(L"versions"))
+    for (auto& LsVersion : LoJson.ToArray<xstring>("versions"))
         cout << "Version: " << LsVersion << endl;
 
     Rescue();
@@ -168,37 +168,37 @@ void SetPrintValues(RA::Stash& FoStash)
     PrintStart();
     auto LoJson = RA::JSON();
     auto LnEpoch = RA::GetTodayLOC().GetEpochTimeInt32();
-    LoJson[L"_id"] = LnEpoch;
-    LoJson[L"Symbol"] = L"Token";
-    LoJson[L"Current"] = 280.0;
-    LoJson[L"JsonDoc"] = RA::BSON::NewValue(
+    LoJson["_id"] = LnEpoch;
+    LoJson["Symbol"] = "Token";
+    LoJson["Current"] = 280.0;
+    LoJson ["JsonDoc"] = RA::BSON::NewValue(
                 "Spread", xmap{kvps
                     { "High", 285.0 }, 
                     { "Low",  275.0 } },
                 "Range", 10.0);
-    LoJson[L"Map"] = xmap{ kvps
+    LoJson["Map"] = xmap{ kvps
                     { "MapHigh", 555.7 },
                     { "MapLow",  222.1 } };
-    LoJson[L"Vector"] = xvector{ "one", "two", "three" };
+    LoJson["Vector"] = xvector{ "one", "two", "three" };
 
 
     FoStash << LoJson.ToBSON();
     FoStash.ToJSON().PrintJson();
 
     // 3 ways to get the same value from the JSON object
-    cout << "Current: " << LoJson[L"Current"] << endl; // Just Print
-    cout << "Current: " << LoJson.Key(L"Current") << endl; // Just Print
-    cout << "Current: " << LoJson.Key<double>(L"Current")  << endl; // Key Cast
-    cout << "Current: " << LoJson.Key(L"Current").As<double>() << endl; // Key then convert
-    cout << "Current: " << Cast<double>(LoJson[L"Current"])  << endl; // static cast
-    cout << "Current: " << LoJson[L"Current"].As<double>() << endl; // Converts obj to double
+    cout << "Current: " << LoJson["Current"] << endl; // Just Print
+    cout << "Current: " << LoJson.Key("Current") << endl; // Just Print
+    cout << "Current: " << LoJson.Key<double>("Current")  << endl; // Key Cast
+    cout << "Current: " << LoJson.Key("Current").As<double>() << endl; // Key then convert
+    cout << "Current: " << Cast<double>(LoJson["Current"])  << endl; // static cast
+    cout << "Current: " << LoJson["Current"].As<double>() << endl; // Converts obj to double
 
-    auto LbSpread = FoStash.Has(RA::BSON::NewKVP("_id", LnEpoch), L"JsonDoc", L"Spread");
+    auto LbSpread = FoStash.Has(RA::BSON::NewKVP("_id", LnEpoch), "JsonDoc", "Spread");
     if (LbSpread)
         FoStash
             .FindOne(RA::BSON::NewKVP("_id", LnEpoch))
-            .Key(L"JsonDoc")
-            .Key(L"Spread")
+            .Key("JsonDoc")
+            .Key("Spread")
             .PrintJson();
     else
         ThrowIt("(Date >> Variance >> Spread) not found");

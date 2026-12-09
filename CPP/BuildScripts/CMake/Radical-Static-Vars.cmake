@@ -164,7 +164,7 @@ endif() # ----------------------------------------------------------------------
 
 # if(NOT DEFINED CUDA_VERSION)
     set(VCPKG_RELEASE_LIB_DIR "${VCPKG_ROOT}/installed/x64-windows/lib")
-    set(VCPKG_DEBUG_LIB_DIR   "${VCPKG_ROOT}/installed/x64-windows/lib")
+    set(VCPKG_DEBUG_LIB_DIR   "${VCPKG_ROOT}/installed/x64-windows/debug/lib")
     set(VCPKG_SCRIPT          "${VCPKG_ROOT}/scripts/buildsystems/vcpkg.cmake")
     set(CMAKE_TOOLCHAIN_FILE  "${VCPKG_SCRIPT}")
     set(VCPKG_SHARED_INSTALLS "${VCPKG_ROOT}/installed/x64-windows/include")

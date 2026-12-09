@@ -15,9 +15,8 @@
 #include "mongocxx/client.hpp"
 #include "bsoncxx/types.hpp"
 // --------------------------------------------------
-// REST API
-#include <cpprest/http_client.h>
-#include <cpprest/json.h>
+// JSON
+#include "nlohmann/json.hpp"
 #include <memory>
 // --------------------------------------------------
 // Radicalware
@@ -32,6 +31,13 @@
 #include "Date.h"
 
 // --------------------------------------------------
+
+namespace web::json
+{
+    using value = nlohmann::json;
+    using array = nlohmann::json::array_t;
+    using object = nlohmann::json::object_t;
+}
 
 namespace RA::BSON
 {
@@ -130,21 +136,13 @@ namespace RA::BSON
 namespace RA
 {
     template<typename T>
-    concept CharKey = std::convertible_to<T, xstring>
-        && !std::same_as<std::remove_cvref_t<T>, std::wstring>;
-
-    template<typename T>
-    concept WCharKey = std::convertible_to<T, std::wstring>
-        && !std::same_as<std::remove_cvref_t<T>, xstring>;
+    concept CharKey = std::convertible_to<T, xstring>;
 
     template<typename T>
     concept XStringKey = std::same_as<std::remove_cvref_t<T>, xstring>;
 
-    template<typename T>
-    concept WStringKey = std::same_as<std::remove_cvref_t<T>, std::wstring>;
-
-
-    class JSON : public web::json::value, public RA::MutexHandler
+    // Formally used: web::json::value
+    class JSON : public nlohmann::json, public RA::MutexHandler
     {
     public:
         enum class AS
@@ -152,13 +150,13 @@ namespace RA
             Object,
             Array
         };
-        using web::json::value::operator=;
+        using nlohmann::json::operator=;
 
         static void Print(const web::json::value& FoWebJson);
         static void Print(const RA::JSON& FoWebJson);
 
         ~JSON();
-        JSON(AS FeAs = AS::Object) : value(FeAs == AS::Object 
+        JSON(AS FeAs = AS::Object) : nlohmann::json(FeAs == AS::Object 
                 ? web::json::value::object() 
                 : web::json::value::array()) {};
 
@@ -172,6 +170,7 @@ namespace RA
         static RA::JSON FromCSV(const xstring& FsCSV);
 
         JSON(const xstring& FoString);
+        JSON(const std::string& FoString);
         JSON(const BSON::Value& FoBSON);
         JSON(const web::json::value& FoJson);
 
@@ -181,19 +180,83 @@ namespace RA
         void operator=(const JSON& Other);
         void operator=(JSON&& Other) noexcept;
 
-        RA::JSON& operator[](const std::wstring& FsKey);
-        RA::JSON& operator[](const wchar_t* FsKey);
+        RA::JSON& operator[](const xstring& FsKey);
+        RA::JSON& operator[](const char* FsKey);
         RA::JSON& operator[](const xint Idx);
         RA::JSON& operator[](const int Idx);
 
-        const RA::JSON& operator[](const std::wstring& FsKey) const;
-        const RA::JSON& operator[](const wchar_t* FsKey) const;
+        const RA::JSON& operator[](const xstring& FsKey) const;
+        const RA::JSON& operator[](const char* FsKey) const;
         const RA::JSON& operator[](const xint Idx) const;
         const RA::JSON& operator[](const int Idx) const;
 
-        RA::JSON& operator=(const std::wstring& FsValue);
-        RA::JSON& operator=(const wchar_t* FsValue);
+        RA::JSON& operator=(const char* FsValue);
         RA::JSON& operator=(const xstring& FsValue);
+
+        template<typename T> requires std::is_arithmetic_v<std::remove_cvref_t<T>>
+        RA::JSON& operator=(T FnValue)
+        {
+            nlohmann::json::operator=(FnValue);
+            return The;
+        }
+
+        bool has_field(const xstring& FsKey) const { return contains(FsKey.c_str()); }
+        auto& as_array() { return get_ref<nlohmann::json::array_t&>(); }
+        const auto& as_array() const { return get_ref<const nlohmann::json::array_t&>(); }
+        auto& as_object() { return get_ref<nlohmann::json::object_t&>(); }
+        const auto& as_object() const { return get_ref<const nlohmann::json::object_t&>(); }
+        xstring as_string() const {
+            if (is_string())
+                return xstring(get<std::string>());
+            return xstring(dump().c_str());
+        }
+        int as_integer() const {
+            if (is_number_integer() || is_number_unsigned())
+                return get<int>();
+            if (is_number_float())
+                return static_cast<int>(get<double>());
+            if (is_boolean())
+                return get<bool>() ? 1 : 0;
+            if (is_string())
+            {
+                try { return std::stoi(get<std::string>()); }
+                catch (...) { return 0; }
+            }
+            return 0;
+        }
+        double as_double() const {
+            if (is_number())
+                return get<double>();
+            if (is_boolean())
+                return get<bool>() ? 1.0 : 0.0;
+            if (is_string())
+            {
+                try { return std::stod(get<std::string>()); }
+                catch (...) { return 0.0; }
+            }
+            return 0.0;
+        }
+        bool as_bool() const {
+            if (is_boolean())
+                return get<bool>();
+            if (is_number())
+                return RA::Abs(as_double()) > std::numeric_limits<double>::epsilon();
+            if (is_string())
+            {
+                auto Ls = get<std::string>();
+                std::transform(Ls.begin(), Ls.end(), Ls.begin(), [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
+                return Ls == "true" || Ls == "1" || Ls == "yes";
+            }
+            return size() > 0;
+        }
+        const nlohmann::json& as_number() const { return *this; }
+        bool is_integer() const { return is_number_integer() || is_number_unsigned(); }
+        std::string to_string() const { return dump(); }
+        std::string serialize() const { return dump(); }
+        RA::JSON& at(const xstring& FsKey) { return static_cast<RA::JSON&>(nlohmann::json::at(FsKey.c_str())); }
+        const RA::JSON& at(const xstring& FsKey) const { return static_cast<const RA::JSON&>(nlohmann::json::at(FsKey.c_str())); }
+        void erase(const xstring& FsKey) { nlohmann::json::erase(FsKey.c_str()); }
+        void erase(const xint FnIdx) { if (is_array()) as_array().erase(as_array().begin() + FnIdx); }
 
         template<typename T>
         RA::JSON& operator=(const xvector<T>& FvValues)
@@ -202,7 +265,7 @@ namespace RA
             xint LnIdx = 0;
             for (const T& LoValue : FvValues)
                 LoArray[LnIdx++] = ToJsonValue(LoValue);
-            web::json::value::operator=(std::move(LoArray));
+            nlohmann::json::operator=(std::move(LoArray));
             return The;
         }
 
@@ -211,13 +274,8 @@ namespace RA
         {
             auto LoObject = web::json::value::object();
             for (const auto& [LoKey, LoValue] : FmValues)
-            {
-                if constexpr (std::is_convertible_v<K, std::wstring>)
-                    LoObject[std::wstring(LoKey)] = ToJsonValue(LoValue);
-                else
-                    LoObject[xstring(LoKey).ToStdWString()] = ToJsonValue(LoValue);
-            }
-            web::json::value::operator=(std::move(LoObject));
+                LoObject[xstring(LoKey).c_str()] = ToJsonValue(LoValue);
+            nlohmann::json::operator=(std::move(LoObject));
             return The;
         }
 
@@ -227,13 +285,11 @@ namespace RA
         {
             using Type = std::remove_cvref_t<T>;
             if constexpr (std::same_as<Type, bool>)
-                return web::json::value::boolean(FoValue);
+                return FoValue;
             else if constexpr (std::is_arithmetic_v<Type>)
-                return web::json::value::number(FoValue);
-            else if constexpr (WCharKey<Type> || WStringKey<Type>)
-                return web::json::value::string(std::wstring(FoValue));
+                return FoValue;
             else if constexpr (std::is_convertible_v<Type, xstring>)
-                return web::json::value::string(xstring(FoValue).ToStdWString());
+                return xstring(FoValue).c_str();
             else
                 return web::json::value(FoValue);
         }
@@ -242,7 +298,7 @@ namespace RA
         static BSON::Value ToBSON(const xstring& FsObject);
         BSON::Value ToBSON() const;
 
-        RA::JSON& Remove(const std::wstring& FsKey);
+        RA::JSON& Remove(const xstring& FsKey);
         RA::JSON& RemoveIdx(const xint FnIdx);
         RA::JSON& InsertFront(const RA::JSON& FoJson);
         void Set(xstring&& FoString);
@@ -251,7 +307,7 @@ namespace RA
         void Set(const BSON::View& FoBSON);
         void Set(const web::json::value& FoJson);
     private:
-        static RA::JSON BSONViewToJson(const BSON::View& FoBSON);
+        static web::json::value BSONViewToJson(const BSON::View& FoBSON);
         TTT static web::json::value BSONElementToJson(const T& FoElem) 
             requires BxSameType(T, BSON::DocElement) || BxSameType(T, BSON::ArrElement);
 
@@ -268,7 +324,7 @@ namespace RA
            bool           BxValued() const;
     private:
         template<typename... Rest>
-        bool HasImpl(const std::wstring& FsKey, const Rest&... FoRestKeys) const;
+        bool HasImpl(const xstring& FsKey, const Rest&... FoRestKeys) const;
     public:
         template<typename First, typename... Rest>
         bool Has(const First& FoFirstKey, const Rest&... FoRestKeys) const;
@@ -290,18 +346,18 @@ namespace RA
         // FC = From Char* (and is slower due to converting to std::wstring)
         RA::JSON& KeyFC(const char* FsKey, const bool FbSilentError = false);
         RA::JSON& KeyFC(const xstring& FsKey, const bool FbSilentError = false);
-        RA::JSON& Key(const std::wstring& FsKey, const bool FbSilentError = false);
+        RA::JSON& Key(const xstring& FsKey, const bool FbSilentError = false);
         template<typename T = xstring>
-        T                 Key(const std::wstring& FsKey, const bool FbSilentError = false) const;
+        T                 Key(const xstring& FsKey, const bool FbSilentError = false) const;
 
         const RA::JSON& KeyFC(const char* FsKey, const bool FbSilentError = false) const;
         const RA::JSON& KeyFC(const xstring& FsKey, const bool FbSilentError = false) const;
-        const RA::JSON& Key(const std::wstring& FsKey, const bool FbSilentError = false) const;
+        const RA::JSON& Key(const xstring& FsKey, const bool FbSilentError = false) const;
 
         bool              BxNullFC(const char* FsKey) const;
         bool              BxNullFC(const xstring& FsKey) const;
         bool              BxNull() const;
-        bool              BxNull(const std::wstring& FsKey) const;
+        bool              BxNull(const xstring& FsKey) const;
 
         void operator<<(const RA::JSON& FoJson);
         void operator<<(const RA::BSON::View& FoView);
@@ -318,13 +374,13 @@ namespace RA
             return The;
         }
 
-        void ChangeKey(const std::wstring& FsFrom, const std::wstring& FsTo);
+        void ChangeKey(const xstring& FsFrom, const xstring& FsTo);
 
         template<typename T = xstring>
-        xmap<xstring, T> GetMap(const std::wstring& FoKey) const;
+        xmap<xstring, T> GetMap(const xstring& FoKey) const;
 
         template<typename T = xstring> // Empty string if JSON is an array (so no key)
-        xvector<T> ToArray(const std::wstring& FoKey = L"") const;
+        xvector<T> ToArray(const xstring& FoKey = "") const;
 
 
         xstring ToString() const;
@@ -332,12 +388,11 @@ namespace RA
 
         RIN explicit operator int()          const { return as_integer(); }
         RIN explicit operator double()       const { return as_double(); }
-        RIN explicit operator xint()         const { return as_number().to_uint64(); }
-        RIN explicit operator uint32()       const { return as_number().to_uint32(); }
-        RIN explicit operator int64()        const { return as_number().to_int64(); }
-        RIN explicit operator xstring()      const { return WTXS(as_string().c_str()); }
-        RIN explicit operator RA::Date()     const { return RA::Date(RA::ETimeZone::UTC, WTXS(as_string().c_str())); }
-        RIN explicit operator std::wstring() const { return as_string(); }
+        RIN explicit operator xint()         const { return as_number().get<uint64_t>(); }
+        RIN explicit operator uint32()       const { return as_number().get<uint32_t>(); }
+        RIN explicit operator int64()        const { return as_number().get<int64_t>(); }
+        RIN explicit operator xstring()      const { return as_string().c_str(); }
+        RIN explicit operator RA::Date()     const { return RA::Date(RA::ETimeZone::UTC, as_string().c_str()); }
         RIN explicit operator bool() const {
             if (is_null())    return false;
             if (is_boolean()) return as_bool();
@@ -356,12 +411,12 @@ namespace RA
         //RA::JSON& SetKeyToUpperCase(const xstring& FsKey);
         //RA::JSON& SetKeyToPascalCase(const xstring& FsKey);
 
-        RA::JSON& SetKeyToUpperCase(const std::wstring& FsKey);
-        RA::JSON& SetKeyToPascalCase(const std::wstring& FsKey);
+        RA::JSON& SetKeyToUpperCase(const xstring& FsKey);
+        RA::JSON& SetKeyToPascalCase(const xstring& FsKey);
 
         RA::JSON& SetPascalCaseKeys();
         RA::JSON ToPascalCaseKeys() const;
-        RA::JSON RemoveAccents(const std::wstring& FsKey) const;
+        RA::JSON RemoveAccents(const xstring& FsKey) const;
         RA::JSON RemoveAccents() const;
         RA::JSON RemoveNonAscii() const;
 
@@ -429,7 +484,7 @@ namespace RA
             RIN ConstKeyValue operator*() const
             {
                 if (MbObject)
-                    return ConstKeyValue{ WTXS(MoObjIter->first.c_str()), CastRAJSON(MoObjIter->second) };
+                    return ConstKeyValue{ xstring(MoObjIter->first.c_str()), CastRAJSON(MoObjIter->second) };
                 return ConstKeyValue{ xstring(std::to_string(MnIdx)), CastRAJSON(*MoArrIter) };
             }
             RIN ConstKVIterator& operator++() { if (MbObject) ++MoObjIter; else { ++MoArrIter; ++MnIdx; } return *this; }
@@ -450,7 +505,7 @@ namespace RA
             RIN KeyValue operator*() const
             {
                 if (MbObject)
-                    return KeyValue{ WTXS(MoObjIter->first.c_str()), CastConstRAJSON(MoObjIter->second) };
+                    return KeyValue{ xstring(MoObjIter->first.c_str()), CastConstRAJSON(MoObjIter->second) };
                 return KeyValue{ xstring(std::to_string(MnIdx)), CastConstRAJSON(*MoArrIter) };
             }
             RIN KVIterator& operator++() { if (MbObject) ++MoObjIter; else { ++MoArrIter; ++MnIdx; } return *this; }
@@ -498,7 +553,7 @@ namespace RA
             using U = std::remove_cvref_t<T>;
             if constexpr (std::is_floating_point_v<U>)
             {
-                if (!is_double())
+                if (!is_number_float())
                     ThrowIt("JSON type mismatch: expected a double but held: ", ToString());
                 return static_cast<T>(as_double());
             }
@@ -513,9 +568,9 @@ namespace RA
                 if (!is_integer())
                     ThrowIt("JSON type mismatch: expected an integer but held: ", ToString());
                 if constexpr (std::is_unsigned_v<U>)
-                    return static_cast<T>(as_number().to_uint64());
+                    return static_cast<T>(as_number().get<uint64_t>());
                 else
-                    return static_cast<T>(as_number().to_int64());
+                    return static_cast<T>(as_number().get<int64_t>());
             }
         }
 
@@ -546,7 +601,7 @@ namespace RA
         // ============================================================
         // Equality operators (all data types)
     private:
-        bool EqualsStr(const std::wstring& FsValue) const
+        bool EqualsStr(const xstring& FsValue) const
         {
             if (!is_string())
                 return false;
@@ -570,61 +625,53 @@ namespace RA
                 if (is_integer())
                 {
                     if constexpr (std::is_unsigned_v<U>)
-                        return as_number().to_uint64() == static_cast<uint64_t>(FnValue);
+                        return as_number().get<uint64_t>() == static_cast<uint64_t>(FnValue);
                     else
-                        return as_number().to_int64() == static_cast<int64_t>(FnValue);
+                        return as_number().get<int64_t>() == static_cast<int64_t>(FnValue);
                 }
                 return as_double() == static_cast<double>(FnValue);
             }
         }
     public:
         // JSON == string types
-        bool operator==(const std::wstring& FsValue) const { return EqualsStr(FsValue); }
-        bool operator==(const wchar_t* FsValue) const { return EqualsStr(FsValue); }
-        bool operator==(const xstring& FsValue) const { return EqualsStr(FsValue.ToStdWString()); }
-        bool operator==(const char* FsValue) const { return EqualsStr(xstring(FsValue).ToStdWString()); }
+        bool operator==(const xstring& FsValue) const { return EqualsStr(FsValue); }
+        bool operator==(const char* FsValue) const { return EqualsStr(xstring(FsValue)); }
 
         template<typename T> requires IsNumeric<T>
         bool operator==(const T FnValue) const { return EqualsNum(FnValue); }
         bool operator==(const JSON& Other) const // JSON == JSON (deep compare via base class)
         {
-            return static_cast<const web::json::value&>(The) == static_cast<const web::json::value&>(Other);
+            return static_cast<const nlohmann::json&>(The) == static_cast<const nlohmann::json&>(Other);
         }
 
         // != counterparts
-        bool operator!=(const std::wstring& FsValue) const { return !EqualsStr(FsValue); }
-        bool operator!=(const wchar_t* FsValue) const { return !EqualsStr(FsValue); }
-        bool operator!=(const xstring& FsValue) const { return !EqualsStr(FsValue.ToStdWString()); }
-        bool operator!=(const char* FsValue) const { return !EqualsStr(xstring(FsValue).ToStdWString()); }
+        bool operator!=(const xstring& FsValue) const { return !EqualsStr(FsValue); }
+        bool operator!=(const char* FsValue) const { return !EqualsStr(xstring(FsValue)); }
         template<typename T> requires IsNumeric<T>
         bool operator!=(const T FnValue) const { return !EqualsNum(FnValue); }
         bool operator!=(const JSON& Other) const { return !(The == Other); }
 
         // Reversed operands (value == JSON)
-        friend bool operator==(const std::wstring& L, const JSON& R) { return R.EqualsStr(L); }
-        friend bool operator==(const wchar_t* L, const JSON& R) { return R.EqualsStr(L); }
-        friend bool operator==(const xstring& L, const JSON& R) { return R.EqualsStr(L.ToStdWString()); }
-        friend bool operator==(const char* L, const JSON& R) { return R.EqualsStr(xstring(L).ToStdWString()); }
+        friend bool operator==(const xstring& L, const JSON& R) { return R.EqualsStr(L); }
+        friend bool operator==(const char* L, const JSON& R) { return R.EqualsStr(xstring(L)); }
         template<typename T> requires IsNumeric<T>
         friend bool operator==(const T L, const JSON& R) { return R.EqualsNum(L); }
 
-        friend bool operator!=(const std::wstring& L, const JSON& R) { return !R.EqualsStr(L); }
-        friend bool operator!=(const wchar_t* L, const JSON& R) { return !R.EqualsStr(L); }
-        friend bool operator!=(const xstring& L, const JSON& R) { return !R.EqualsStr(L.ToStdWString()); }
-        friend bool operator!=(const char* L, const JSON& R) { return !R.EqualsStr(xstring(L).ToStdWString()); }
+        friend bool operator!=(const xstring& L, const JSON& R) { return !R.EqualsStr(L); }
+        friend bool operator!=(const char* L, const JSON& R) { return !R.EqualsStr(xstring(L)); }
         template<typename T> requires IsNumeric<T>
         friend bool operator!=(const T L, const JSON& R) { return !R.EqualsNum(L); }
 
     };  // RA::JSON
 
     template<typename ...Rest>
-    bool JSON::HasImpl(const std::wstring& FsKey, const Rest & ...FoRestKeys) const
+    bool JSON::HasImpl(const xstring& FsKey, const Rest & ...FoRestKeys) const
     {
         if (!is_object())
             return false;
         // Single lookup per level via find() instead of has_field() + at()
         const auto& LoObject = as_object();
-        const auto LoIt = LoObject.find(FsKey);
+        const auto LoIt = LoObject.find(xstring(FsKey).c_str());
         if (LoIt == LoObject.cend())
             return false;
         if constexpr (sizeof...(Rest) == 0)
@@ -636,12 +683,10 @@ namespace RA
     template<typename First, typename ...Rest>
     bool JSON::Has(const First& FoFirstKey, const Rest & ...FoRestKeys) const
     {
-        if      constexpr (XStringKey<First>)  return HasImpl(FoFirstKey.ToStdWString(), FoRestKeys...);
-        else if constexpr (CharKey<First>)     return HasImpl(xstring(FoFirstKey).ToStdWString(), FoRestKeys...);
-        else if constexpr (WCharKey<First>)    return HasImpl(std::wstring(FoFirstKey), FoRestKeys...);
-        else if constexpr (WStringKey<First>)  return HasImpl(FoFirstKey, FoRestKeys...);
+        if constexpr (std::is_convertible_v<First, xstring>)
+            return HasImpl(xstring(FoFirstKey), FoRestKeys...);
         else
-            ThrowIt("Invalid key type for JSON::Has() >> (wstring/wchar_t*/xstring/char*)");
+            ThrowIt("Invalid key type for JSON::Has() >> (xstring/char*)");
     }
 
     // ============================================================================================================================
@@ -652,8 +697,8 @@ namespace RA
     {
         auto& LoObj = At(Idx, FbSilentError);
         if (LoObj.is_string())
-            return WTXS(LoObj.as_string().c_str());
-        return WTXS(LoObj.to_string().c_str());
+            return LoObj.as_string();
+        return xstring(LoObj.to_string().c_str());
     }
 
     template<>
@@ -677,26 +722,13 @@ namespace RA
     template<>
     inline xint JSON::At<xint>(const xint Idx, const bool FbSilentError) const
     {
-        return At(Idx, FbSilentError).as_number().to_uint64();
+        return At(Idx, FbSilentError).as_number().get<uint64_t>();
     }
     // ============================================================================================================================
     // JSON::Key<T> specializations
 
     template<>
-    inline xstring RA::JSON::Key<xstring>(const std::wstring& FsKey, const bool FbSilentError) const
-    {
-        Begin();
-        if (BxNull(FsKey))
-            ThrowIt("Key is Null: ", FsKey);
-        auto& LoObj = Key(FsKey, FbSilentError);
-        if (LoObj.is_string())
-            return WTXS(LoObj.as_string().c_str());
-        return WTXS(LoObj.to_string().c_str());
-        Rescue([this]() { GetPrettyJson().Print(); });
-    }
-
-    template<>
-    inline std::wstring RA::JSON::Key<std::wstring>(const std::wstring& FsKey, const bool FbSilentError) const
+    inline xstring RA::JSON::Key<xstring>(const xstring& FsKey, const bool FbSilentError) const
     {
         Begin();
         if (BxNull(FsKey))
@@ -704,12 +736,12 @@ namespace RA
         auto& LoObj = Key(FsKey, FbSilentError);
         if (LoObj.is_string())
             return LoObj.as_string();
-        return LoObj.to_string();
+        return xstring(LoObj.to_string().c_str());
         Rescue([this]() { GetPrettyJson().Print(); });
     }
 
     template<>
-    inline int RA::JSON::Key<int>(const std::wstring& FsKey, const bool FbSilentError) const
+    inline int RA::JSON::Key<int>(const xstring& FsKey, const bool FbSilentError) const
     {
         Begin();
         if (BxNull(FsKey))
@@ -721,7 +753,7 @@ namespace RA
     }
 
     template<>
-    inline double RA::JSON::Key<double>(const std::wstring& FsKey, const bool FbSilentError) const
+    inline double RA::JSON::Key<double>(const xstring& FsKey, const bool FbSilentError) const
     {
         Begin();
         if (BxNull(FsKey))
@@ -733,7 +765,7 @@ namespace RA
     }
 
     template<>
-    inline bool RA::JSON::Key<bool>(const std::wstring& FsKey, const bool FbSilentError) const
+    inline bool RA::JSON::Key<bool>(const xstring& FsKey, const bool FbSilentError) const
     {
         Begin();
         if (BxNull(FsKey))
@@ -743,19 +775,19 @@ namespace RA
     }
 
     template<>
-    inline xint RA::JSON::Key<xint>(const std::wstring& FsKey, const bool FbSilentError) const
+    inline xint RA::JSON::Key<xint>(const xstring& FsKey, const bool FbSilentError) const
     {
         Begin();
         if (BxNull(FsKey))
             ThrowIt("Key is Null: ", FsKey);
         if (is_string())
             return std::stoull(Key(FsKey, FbSilentError).as_string());
-        return Key(FsKey, FbSilentError).as_number().to_uint64();
+        return Key(FsKey, FbSilentError).as_number().get<uint64_t>();
         Rescue([this]() { GetPrettyJson().Print(); });
     }
 
     template<>
-    inline RA::Date RA::JSON::Key<RA::Date>(const std::wstring& FsKey, const bool FbSilentError) const
+    inline RA::Date RA::JSON::Key<RA::Date>(const xstring& FsKey, const bool FbSilentError) const
     {
         Begin();
         if (BxNull(FsKey))
@@ -763,7 +795,7 @@ namespace RA
         if (!Has(FsKey) || Key(FsKey).to_string().size() == 0)
             ThrowIt("Failed to Get Date(", FsKey, ") [", Has(FsKey), " : ", Key(FsKey).to_string().size(), "]\n", GetPrettyJson());
         const auto LoDate = The.Key<xstring>(FsKey, FbSilentError);
-        if (LoDate.Last() == L'Z')
+        if (LoDate.Last() == 'Z')
             return RA::Date(RA::ETimeZone::UTC, LoDate);
         return RA::Date(RA::ETimeZone::LOC, LoDate);
         Rescue([this]() { GetPrettyJson().Print(); });
@@ -772,96 +804,100 @@ namespace RA
     // ============================================================================================================================
 
     template<>
-    inline xmap<xstring, xstring> JSON::GetMap<xstring>(const std::wstring& FoKey) const
+    inline xmap<xstring, xstring> JSON::GetMap<xstring>(const xstring& FoKey) const
     {
         Begin()
             xmap<xstring, xstring> LmTargets;
         const auto& LObj = as_object();
         for (auto iter = LObj.cbegin(); iter != LObj.cend(); ++iter)
         {
-            if (iter->second.at(FoKey).is_string())
+            const auto& LoValue = iter->second.at(FoKey.c_str());
+            if (LoValue.is_string())
                 LmTargets.AddPair(
-                    WTXS(iter->first.c_str()),
-                    WTXS(iter->second.at(FoKey).as_string().c_str()));
+                    xstring(iter->first.c_str()),
+                    xstring(LoValue.get<std::string>()));
             else
                 LmTargets.AddPair(
-                    WTXS(iter->first.c_str()),
-                    WTXS(iter->second.at(FoKey).to_string().c_str()));
+                    xstring(iter->first.c_str()),
+                    xstring(LoValue.dump().c_str()));
         }
         return LmTargets;
         Rescue([this]() { GetPrettyJson().Print(); });
     }
 
     template<>
-    inline xmap<xstring, int> JSON::GetMap<int>(const std::wstring& FoKey) const
+    inline xmap<xstring, int> JSON::GetMap<int>(const xstring& FoKey) const
     {
         Begin()
             xmap<xstring, int> LmTargets;
         const auto& LObj = as_object();
         for (auto iter = LObj.cbegin(); iter != LObj.cend(); ++iter)
         {
-            if (iter->second.at(FoKey).is_string())
+            const auto& LoValue = iter->second.at(FoKey.c_str());
+            if (LoValue.is_string())
                 LmTargets.AddPair(
-                    WTXS(iter->first.c_str()),
-                    std::stoi(iter->second.at(FoKey).as_string()));
+                    xstring(iter->first.c_str()),
+                    std::stoi(LoValue.get<std::string>()));
             else
                 LmTargets.AddPair(
-                    WTXS(iter->first.c_str()),
-                    iter->second.at(FoKey).as_integer());
+                    xstring(iter->first.c_str()),
+                    LoValue.get<int>());
         }
         return LmTargets;
         Rescue([this]() { GetPrettyJson().Print(); });
     }
 
     template<>
-    inline xmap<xstring, xint> JSON::GetMap<xint>(const std::wstring& FoKey) const
+    inline xmap<xstring, xint> JSON::GetMap<xint>(const xstring& FoKey) const
     {
         Begin()
             xmap<xstring, xint> LmTargets;
         const auto& LObj = as_object();
         for (auto iter = LObj.cbegin(); iter != LObj.cend(); ++iter)
         {
-            if (iter->second.at(FoKey).is_string())
+            const auto& LoValue = iter->second.at(FoKey.c_str());
+            if (LoValue.is_string())
                 LmTargets.AddPair(
-                    WTXS(iter->first.c_str()),
-                    std::stoull(iter->second.at(FoKey).as_string()));
+                    xstring(iter->first.c_str()),
+                    std::stoull(LoValue.get<std::string>()));
             else
                 LmTargets.AddPair(
-                    WTXS(iter->first.c_str()),
-                    iter->second.at(FoKey).as_number().to_uint64());
+                    xstring(iter->first.c_str()),
+                    LoValue.get<uint64_t>());
         }
         return LmTargets;
         Rescue([this]() { GetPrettyJson().Print(); });
     }
 
     template<>
-    inline xmap<xstring, double> JSON::GetMap<double>(const std::wstring& FoKey) const
+    inline xmap<xstring, double> JSON::GetMap<double>(const xstring& FoKey) const
     {
         Begin()
             xmap<xstring, double> LmTargets;
         const auto& LObj = as_object();
         for (auto iter = LObj.cbegin(); iter != LObj.cend(); ++iter)
         {
-            if (iter->second.at(FoKey).is_string())
+            const auto& LoValue = iter->second.at(FoKey.c_str());
+            if (LoValue.is_string())
                 LmTargets.AddPair(
-                    WTXS(iter->first.c_str()),
-                    std::stod(iter->second.at(FoKey).as_string()));
+                    xstring(iter->first.c_str()),
+                    std::stod(LoValue.get<std::string>()));
             else
                 LmTargets.AddPair(
-                    WTXS(iter->first.c_str()),
-                    iter->second.at(FoKey).as_double());
+                    xstring(iter->first.c_str()),
+                    LoValue.get<double>());
         }
         return LmTargets;
         Rescue([this]() { GetPrettyJson().Print(); });
     }
     // ============================================================================================================================
     template<>
-    inline xvector<RA::JSON> JSON::ToArray<RA::JSON>(const std::wstring& FoKey) const
+    inline xvector<RA::JSON> JSON::ToArray<RA::JSON>(const xstring& FoKey) const
     {
         Begin();
         xvector<RA::JSON> LvxTargets;
         auto& LvArr = (FoKey.size())
-            ? as_object().at(FoKey).as_array()
+            ? at(FoKey).as_array()
             : as_array();
         for (auto iter = LvArr.cbegin(); iter != LvArr.cend(); ++iter)
             LvxTargets << SCast<const RA::JSON&>(*iter);
@@ -870,57 +906,57 @@ namespace RA
     }
 
     template<>
-    inline xvector<xstring> JSON::ToArray<xstring>(const std::wstring& FoKey) const
+    inline xvector<xstring> JSON::ToArray<xstring>(const xstring& FoKey) const
     {
         Begin();
         xvector<xstring> LvxTargets;
         auto& LvArr = (FoKey.size())
-            ? as_object().at(FoKey).as_array()
+            ? at(FoKey).as_array()
             : as_array();
         for (auto iter = LvArr.cbegin(); iter != LvArr.cend(); ++iter)
         {
             if (iter->is_string())
-                LvxTargets << WTXS(iter->as_string().c_str());
+                LvxTargets << xstring(iter->get<std::string>());
             else
-                LvxTargets << WTXS(iter->to_string().c_str());
+                LvxTargets << xstring(iter->dump().c_str());
         }
         return LvxTargets;
         Rescue([this]() { GetPrettyJson().Print(); });
     }
 
     template<>
-    inline xvector<int> JSON::ToArray<int>(const std::wstring& FoKey) const
+    inline xvector<int> JSON::ToArray<int>(const xstring& FoKey) const
     {
         Begin();
         xvector<int> LvxTargets;
         auto& LvArr = (FoKey.size())
-            ? as_object().at(FoKey).as_array()
+            ? at(FoKey).as_array()
             : as_array();
         for (auto iter = LvArr.cbegin(); iter != LvArr.cend(); ++iter)
         {
             if (iter->is_string())
-                LvxTargets << std::stoi(iter->as_string());
+                LvxTargets << std::stoi(iter->get<std::string>());
             else
-                LvxTargets << iter->as_integer();
+                LvxTargets << iter->get<int>();
         }
         return LvxTargets;
         Rescue([this]() { GetPrettyJson().Print(); });
     }
 
     template<>
-    inline xvector<xint> JSON::ToArray<xint>(const std::wstring& FoKey) const
+    inline xvector<xint> JSON::ToArray<xint>(const xstring& FoKey) const
     {
         Begin();
         xvector<xint> LvxTargets;
         auto& LvArr = (FoKey.size())
-            ? as_object().at(FoKey).as_array()
+            ? at(FoKey).as_array()
             : as_array();
         for (auto iter = LvArr.cbegin(); iter != LvArr.cend(); ++iter)
         {
             if (iter->is_string())
-                LvxTargets << std::stoull(iter->as_string());
+                LvxTargets << std::stoull(iter->get<std::string>());
             else
-                LvxTargets << iter->as_number().to_uint64();
+                LvxTargets << iter->get<uint64_t>();
         }
         return LvxTargets;
         Rescue([this]() { GetPrettyJson().Print(); });
@@ -930,23 +966,36 @@ namespace RA
     {
         Begin();
         return SCast<T>(The);
-        Rescue([this]() { std::wcout << L"Failed to cast: \"" << The.as_string() << L"\"" << std::endl; });
+        Rescue([this]() { std::cout << "Failed to cast: \"" << The.as_string() << "\"" << std::endl; });
     }
 
     template<>
-    inline xvector<double> JSON::ToArray<double>(const std::wstring& FoKey) const
+    inline RA::Date RA::JSON::As<RA::Date>() const
+    {
+        Begin();
+        const auto LoDate = as_string();
+        if (BxNull(LoDate))
+            ThrowIt("Failed to cast empty value to RA::Date");
+        if (LoDate.Last() == 'Z')
+            return RA::Date(RA::ETimeZone::UTC, LoDate);
+        return RA::Date(RA::ETimeZone::LOC, LoDate);
+        Rescue([this]() { std::cout << "Failed to cast to RA::Date: \"" << The.as_string() << "\"" << std::endl; });
+    }
+
+    template<>
+    inline xvector<double> JSON::ToArray<double>(const xstring& FoKey) const
     {
         Begin();
         xvector<double> LvxTargets;
         auto& LvArr = (FoKey.size())
-            ? as_object().at(FoKey).as_array()
+            ? at(FoKey).as_array()
             : as_array();
         for (auto iter = LvArr.cbegin(); iter != LvArr.cend(); ++iter)
         {
             if (iter->is_string())
-                LvxTargets << std::stod(iter->as_string());
+                LvxTargets << std::stod(iter->get<std::string>());
             else
-                LvxTargets << iter->as_double();
+                LvxTargets << iter->get<double>();
         }
         return LvxTargets;
         Rescue([this]() { GetPrettyJson().Print(); });

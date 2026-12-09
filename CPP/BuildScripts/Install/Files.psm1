@@ -1,5 +1,6 @@
 
 
+# New Lib Update: 4/5
 class Files
 {
     $libs = @(
@@ -28,6 +29,7 @@ class Files
         "../../GeneralPurposeLibs/AES/install.ps1",
         "../../GeneralPurposeLibs/Mirror/install.ps1",
         "../../GeneralPurposeLibs/TStats/install.ps1",
+        "../../GeneralPurposeLibs/Comms/install.ps1",
         
         "../../GPU/CudaImport/install.ps1"
         "../../GPU/CudaBridge/install.ps1"

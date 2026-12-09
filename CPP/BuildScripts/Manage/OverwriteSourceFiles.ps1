@@ -13,7 +13,7 @@ $ModdedObjects       = 'ModdedObjects'
 $GPU                 = 'GPU'
 
 Write-Host "Copying Project Folders: "
-Write-Host "1. GeneralPurposeLibs :  Macros, Nexus, Socket"
+Write-Host "1. GeneralPurposeLibs :  Macros, Nexus, Socket, Comms"
 Write-Host "                         AES, Iterator, Timer, Date, TStats"
 Write-Host "                         OS, SYS, Stash, JSON, Mirror"
 Write-Host "2. ExtendedSTL         : Memory, xvector, xstring, xmap"
@@ -76,6 +76,7 @@ class Lib_Handler
 
 $handler = [Lib_Handler]::new()
 
+# New Lib Update: 5/5
 $handler.dir = $GeneralPurposeLibs
 $handler.CopyLib("Macros")
 $handler.CopyLib("Nexus")
@@ -90,6 +91,7 @@ $handler.CopyLib("Stash")
 $handler.CopyLib("AES")
 $handler.CopyLib("Mirror")
 $handler.CopyLib("TStats")
+$handler.CopyLib("Comms")
 
 $handler.dir = $ExtendedSTL
 $handler.CopyLib("Memory")

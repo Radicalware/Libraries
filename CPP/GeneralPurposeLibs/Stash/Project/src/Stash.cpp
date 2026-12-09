@@ -536,17 +536,17 @@ std::map<RA::Date, xmap<xstring, double>> RA::Stash::TimeSeriesObjToMap(const RA
     Begin();
     auto LmResults = std::map<RA::Date, xmap<xstring, double>>();
     for (const auto& item : FoJson.AsObject()) {
-        const auto& LoDailyData = item.second.as_object();
+        const auto& LoDailyData = item.second;
         auto LmVals = xmap<xstring, double>();
-        for (const auto& Pair : LoDailyData)
+        for (const auto& Pair : LoDailyData.items())
         {
-            if (xstring(Pair.first).Match(SoDateTimeRex)) // Pair.first is wchar*
+            if (xstring(Pair.key()).Match(SoDateTimeRex)) // Pair.first is wchar*
                 continue;
             LmVals.AddPair(
-                xstring(Pair.first).Sub(SoNumPrefixRex, ""), // precompiled; RE2 compile per element was the bottleneck
-                std::stod(Pair.second.as_string())); // << std::stod(LmVals.second.as_string());
+                xstring(Pair.key()).Sub(SoNumPrefixRex, ""), // precompiled; RE2 compile per element was the bottleneck
+                xstring(Pair.value().dump()).ToDouble()); // << std::stod(LmVals.second.as_string());
         }
-        LmResults[RA::Date(RA::ETimeZone::UTC, item.first)] = LmVals;
+        LmResults[RA::Date(RA::ETimeZone::UTC, xstring(item.first))] = LmVals;
     }
     return LmResults;
     Rescue();
@@ -560,16 +560,16 @@ std::map<RA::Date, xmap<xstring, double>> RA::Stash::TimeSeriesArrToMap(const RA
     {
         auto LmVals = xmap<xstring, double>();
         xp<RA::Date> LoDatePtr;
-        for (const auto& Pair : LoJSON.as_object())
+        for (const auto& Pair : LoJSON.items())
         {
-            if (Pair.first == L"_id")
-                LoDatePtr.New(RA::ETimeZone::UTC, Pair.second.as_integer());
-            else if (xstring(Pair.first).Match(SoDateTimeRex)) // Pair.first is wchar*
+            if (Pair.key() == "_id")
+                LoDatePtr.New(RA::ETimeZone::UTC, Pair.value().get<int64_t>());
+            else if (xstring(Pair.key()).Match(SoDateTimeRex)) // Pair.first is wchar*
                 continue;
             else
                 LmVals.AddPair(
-                    xstring(Pair.first).Sub(SoNumPrefixRex, ""), // precompiled; RE2 compile per element was the bottleneck
-                    std::stod(Pair.second.to_string())); // << std::stod(LmVals.second.as_string());
+                    xstring(Pair.key()).Sub(SoNumPrefixRex, ""), // precompiled; RE2 compile per element was the bottleneck
+                    xstring(Pair.value().dump()).ToDouble()); // << std::stod(LmVals.second.as_string());
         }
         LmResults[*LoDatePtr] = LmVals;
     }

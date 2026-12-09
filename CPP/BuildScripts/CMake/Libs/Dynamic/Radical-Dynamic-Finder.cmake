@@ -19,7 +19,6 @@ macro(FindDynamicLib FsLIB)
     include_directories(${LIB} PUBLIC ${InstalledIncludeDirs})
     target_link_libraries(${LIB} PRIVATE ${StaticLibs})
     target_link_libraries(${LIB} PRIVATE re2::re2)
-    LinkAllSharedLibs(${LIB})
 
     SetStaticDependenciesOn(${LIB})
     set_target_properties(${LIB} PROPERTIES COMPILE_DEFINITIONS DLL_EXPORT=1)

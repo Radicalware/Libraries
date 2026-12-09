@@ -27,6 +27,12 @@ namespace Mongo
     using Find       = mongocxx::v_noabi::options::find;
 };
 
+
+// Mongo Hierarchy: 
+//      Mongo::Instance -> 
+//      Mongo::Database -> 
+//      Mongo::Collection
+
 namespace RA
 {
     class Stash : RA::MutexHandler

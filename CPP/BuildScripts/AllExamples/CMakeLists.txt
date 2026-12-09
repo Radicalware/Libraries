@@ -66,10 +66,12 @@ macro(AddExecutable ExePathPart ExeName)
     list(APPEND      EXES          EX_${ExeName})
 endmacro(AddExecutable)
 
+
+# New Lib Update: 3/5 (For all 3 parts)
 # !!!! ADD LIBS TO ALL 3 LOCATIONS !!!!
 
 find_package(re2)
-# (This is location 1 of 3)
+# Update Local 1/3
 AddExecutable("FunctionalSTL" "AC")
 AddExecutable("FunctionalSTL" "RE")
 AddExecutable("FunctionalSTL" "MC")
@@ -90,6 +92,7 @@ AddExecutable("GeneralPurposeLibs" "Stash")
 AddExecutable("GeneralPurposeLibs" "AES")
 AddExecutable("GeneralPurposeLibs" "Mirror")
 AddExecutable("GeneralPurposeLibs" "TStats")
+AddExecutable("GeneralPurposeLibs" "Comms")
 
 AddExecutable("ModdedObjects" "CC")
 
@@ -98,8 +101,7 @@ include_directories(${THIS} PRIVATE
         ${AllFiles}
 )
 
-# (This is location 2 of 3)
-
+# Update Local 2/3
 find_package(VLD)
 
 find_package(RE)
@@ -125,6 +127,7 @@ find_package(AES)
 find_package(Socket)
 find_package(Mirror)
 find_package(TStats)
+find_package(Comms)
 # find_package(CudaBridge) # TODO: RE-ADD
 
 find_package(cpprestsdk CONFIG REQUIRED)
@@ -135,6 +138,8 @@ message("====================================")
 PrintLibs()
 message("------------------------------------")
 set(FirstLoop ON)
+
+# Update Local 3/3
 foreach(EXE ${EXES})
     target_link_libraries(${EXE} PRIVATE
 
@@ -153,6 +158,9 @@ foreach(EXE ${EXES})
             Radical::JSON
             Radical::Stash
             Radical::Socket
+            Radical::Mirror
+            Radical::TStats
+            Radical::Comms
             # Radical::CudaBridge # TODO: RE-ADD
             # -----------------------------------------
             
